@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5ef">
+  <title>我的一个许飞朋友 · 交互原型</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+  <script src="./interactions.js" defer></script>
+</head>
+<body>
+  <div class="workbench">
+    <aside class="review-panel">
+      <div class="edition"><span class="edition-line"></span> INTERFACE STUDY / 01</div>
+      <h1>我的一个<br>许飞朋友<span>把话，慢慢说。</span></h1>
+      <p class="review-intro">从日常聊起，<br>让每一次对话都有来处。</p>
+      <nav class="review-nav" aria-label="原型页面">
+        <button data-page="chat" class="selected"><span>01</span> 聊天 <i>↗</i></button>
+        <button data-page="memory"><span>02</span> 记忆 <i>↗</i></button>
+        <button data-page="settings"><span>03</span> 设置 <i>↗</i></button>
+      </nav>
+      <div class="review-foot"><span class="small-dot"></span> 可点击交互原型<br><span class="review-disclaimer">对话为产品示例，不是人物原话</span></div>
+    </aside>
+
+    <main class="phone-stage">
+      <div class="stage-label"><span>MOBILE WEB</span><span>首稿 · 可交互</span></div>
+      <div class="phone" id="phone">
+        <div class="status-bar" aria-hidden="true"><span>9:41</span><span class="status-symbols">▮▮▮ <span>◔</span> ▰</span></div>
+        <div class="app" id="app"></div>
+        <div class="home-indicator" aria-hidden="true"></div>
+        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        <div id="modal-root"></div>
+      </div>
+      <div class="stage-caption">一段持续的对话 · 一个固定的朋友</div>
+    </main>
+
+    <aside class="notes-panel">
+      <div class="notes-heading">原型体验</div>
+      <p>点按中间的界面，<br>试着走完一次对话。</p>
+      <div class="note-number">01 / 聊天</div>
+      <p>输入文字并发送，<br>体验回复与记录接续。</p>
+      <div class="note-number">02 / 记忆</div>
+      <p>查看来源，修改或删除，<br>决定哪些事值得留下。</p>
+      <div class="note-number">03 / 语音</div>
+      <p>切换语音、按住说话，<br>转成文字后再确认发送。</p>
+      <div class="state-tools">
+        <label for="scenario">状态预览</label>
+        <select id="scenario">
+          <option value="normal">日常使用</option>
+          <option value="empty">初次使用 · 空数据</option>
+          <option value="loading">加载中</option>
+          <option value="load-error">加载失败</option>
+          <option value="reply-error">下一次回复失败</option>
+          <option value="save-error">下一次记忆保存失败</option>
+          <option value="permission-denied">语音权限被拒绝</option>
+          <option value="transcription-error">下一次转写失败</option>
+        </select>
+        <button class="reset-demo" id="reset-demo">恢复初始示例 ↺</button>
+        <small>聊天、转写、账号均为界面演示。示例改动仅保存在当前浏览器。</small>
+      </div>
+    </aside>
+  </div>
+  <button class="mobile-review" id="mobile-review" aria-label="打开原型状态预览">原型 · 状态预览</button>
+</body>
+</html>

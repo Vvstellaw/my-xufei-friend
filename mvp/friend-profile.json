@@ -1,0 +1,63 @@
+{
+  "version": "friend-v2-frozen-20261116",
+  "frozen_on": "2026-11-16",
+  "model_default": "deepseek-flash",
+  "temperature": 0.8,
+  "max_tokens": 1000,
+  "thinking": {
+    "type": "disabled"
+  },
+  "guide_version": "editorial-style-v2",
+  "reference_version": "friend-style-context-v2",
+  "reference_policy": "3 fixed image anchors + 2 retrieved image captions + 1 other style segment; local BGE + TFIDF + RRF; style query uses last 360 user characters",
+  "source_feedback": {
+    "path": "evals/runs/friend-ab-20261115-001/用户评分原件.json",
+    "sha256": "dd4d5bd172141800a7b84e1894dc846f565120039e2a088fcc0d3a2279886036",
+    "run_id": "friend-ab-20261115-001"
+  },
+  "development_run": "friend-ab-20261115-002",
+  "v2_human_scores_received": false,
+  "formal_corpus_release": false,
+  "files": [
+    {
+      "path": "mvp/style-guide-v2.md",
+      "sha256": "86af38e1994b30a60ab6c6b906cc89e39c1398ff56effa18ca9af2f773cb30dd"
+    },
+    {
+      "path": "mvp/retrieval.mjs",
+      "sha256": "3073cc53361ab273a50ffaca1e4ca34e276631c659a0ae5b6261e9eb155c642d"
+    },
+    {
+      "path": "mvp/round1-style-reference.mjs",
+      "sha256": "ff2430366894ec80e15d27f2041a4e9831ec5053458c31eddbdc63237b4d2508"
+    },
+    {
+      "path": "mvp/round2-style-reference.mjs",
+      "sha256": "5b2e9f2d33bf69c38d4807144c5a8d5cc4bf828b7f328268a04f6783764378b5"
+    },
+    {
+      "path": "mvp/friend-profile.mjs",
+      "sha256": "be77e155e0f1b752abd0b539152ef6ec735ce60e688f39b86b5eb0f1d0096d9e"
+    },
+    {
+      "path": "mvp/style-worker.mjs",
+      "sha256": "e39e3e6144d89144dea1c0852eaac5a3283bc6e1f25c291b32cb8f9a4fe3d13f"
+    },
+    {
+      "path": "scripts/friend_style_selection.py",
+      "sha256": "0d52219710072b2e2ec1b100b44585822d522ba903d0e99130149e1ea436f249"
+    },
+    {
+      "path": "scripts/serve_style_reference.py",
+      "sha256": "c37269db423b5f53044883ec831f0dfc0134622e216b19e762d0418110c4b821"
+    },
+    {
+      "path": "data/02_整理工作区/批次结果/round1-2026-11-14/chunks.jsonl",
+      "sha256": "26f6b13da859f88d09348bffaaf9a58ae2b01dba5c739e9b9789245e71a69e41"
+    },
+    {
+      "path": "data/03_RAG可用资料/索引/round1-2026-11-14/manifest.json",
+      "sha256": "6e99b66ae7a21cda4690d51318d0c86afa385646a0ccf33604296ce8dccc09d8"
+    }
+  ]
+}

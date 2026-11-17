@@ -1,0 +1,6 @@
+{
+  "version": "friend-runtime-v1",
+  "context": {"recent_messages": 13, "recent_max_chars": 22000},
+  "memory": {"top_k": 5, "max_active": 100, "max_chars": 300},
+  "archive": {"max_excerpts": 3, "excerpt_chars": 420}
+}

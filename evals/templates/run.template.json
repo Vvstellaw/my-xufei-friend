@@ -1,0 +1,33 @@
+{
+  "run_id": "待填写",
+  "status": "not_run",
+  "dataset_version": null,
+  "corpus_version": null,
+  "model_provider": null,
+  "model_id_exact": null,
+  "prompt_version": null,
+  "retriever_version": null,
+  "embedding_model": null,
+  "generation_parameters": {},
+  "variant": "rules_only_or_rules_facts_or_rules_facts_style_or_oracle_context",
+  "extra_web_search": "disabled_or_fixed_fixture",
+  "results": [
+    {
+      "case_id": "待填写",
+      "attempt": 1,
+      "retrieved_segment_ids": [],
+      "actually_injected_segment_ids": [],
+      "raw_response": null,
+      "metrics": {"corpus_answerable": null, "hit_at_5": null, "evidence_group_recall_at_5": null},
+      "human_scores": {},
+      "critical_failures": [],
+      "reviewer": null,
+      "evidence_notes": [],
+      "first_token_ms": null,
+      "total_ms": null,
+      "usage": null,
+      "actual_cost": null,
+      "failure_category": null
+    }
+  ]
+}

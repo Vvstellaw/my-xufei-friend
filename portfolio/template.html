@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f3ed">
+  <meta name="description" content="我的一个许飞朋友：产品定义、可点击原型、技术方案与验收证据。">
+  <title>我的一个许飞朋友 · 产品作品集</title>
+  <style>/* PORTFOLIO_CSS */</style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="identity" href="#overview"><span class="brand-mark" aria-hidden="true">飞</span><span><strong>我的一个许飞朋友</strong><small>PRODUCT CASE STUDY · 2026</small></span></a>
+    <div class="header-note"><span class="status-dot"></span>从产品定义到可运行 MVP</div>
+    <button id="focus-reading" class="quiet-button" aria-pressed="false">专注阅读 <span aria-hidden="true">↗</span></button>
+  </header>
+  <nav class="mobile-switch" aria-label="展示区域"><button class="selected" data-surface="prototype" aria-pressed="true">体验原型</button><button data-surface="documents" aria-pressed="false">阅读文档</button></nav>
+  <main class="workspace">
+    <section class="prototype-panel" aria-label="可交互产品原型">
+      <div class="preview-top"><span class="eyebrow">01 / THE EXPERIENCE</span><span class="outline-label">HTML 可交互原型</span></div>
+      <h1>有些话，<br>可以慢慢说。</h1>
+      <p class="preview-description">一个有自己想法，也认真记得你的 AI 朋友。</p>
+      <div class="prototype-toolbar" aria-label="原型页面"><button data-page="chat" class="selected" aria-pressed="true">聊天</button><button data-page="memory" aria-pressed="false">记忆</button><button data-page="settings" aria-pressed="false">设置</button><span class="toolbar-divider"></span><button id="prototype-states">状态预览 <span aria-hidden="true">⌘</span></button></div>
+      <div class="device"><div class="device-top" aria-hidden="true"><span>9:41</span><span>● ● ● ▰</span></div><iframe id="prototype-frame" title="我的一个许飞朋友：模拟聊天、记忆与设置原型" sandbox="allow-scripts allow-same-origin allow-downloads"></iframe><div class="device-bottom" aria-hidden="true"><span></span></div></div>
+      <p class="prototype-disclaimer"><span class="status-dot"></span>模拟回复与转写 · 演示数据仅保存在当前浏览器</p>
+    </section>
+    <aside class="document-panel" aria-label="产品关键文档">
+      <div class="document-top"><span class="eyebrow">02 / THE THINKING BEHIND IT</span><span class="document-count">6 份关键文档</span></div>
+      <div class="document-workspace">
+        <nav class="document-nav" aria-label="关键文档"><div class="nav-label">产品产出</div><!-- DOCUMENT_NAV --><div class="nav-foot">定义问题<br>做出选择<br>留下证据<span>更新 · 2026.11.17</span></div></nav>
+        <div class="reader-shell">
+          <div class="reader-toolbar"><div id="document-breadcrumb">作品 / 项目概览</div><div class="reader-actions"><button id="download-document" title="下载当前文档 Markdown">下载文档 ↓</button><button id="print-document" title="打印当前文档或保存 PDF">打印 ↗</button></div></div>
+          <div class="reader-scroll" id="reader-scroll" tabindex="0" aria-label="文档阅读区"><div class="reading-meta"><span id="document-kind">CASE OVERVIEW</span><span id="reading-time"></span></div><article id="document-content" class="prose"></article><section class="evidence" id="evidence" aria-label="原始依据"></section><div class="document-pagination" id="document-pagination"></div><footer class="reader-footer">我的一个许飞朋友 <span>产品作品集 / 阶段产出</span></footer></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  <script type="application/json" id="portfolio-data">/* PORTFOLIO_DATA */</script>
+  <script>/* PORTFOLIO_APP */</script>
+</body>
+</html>

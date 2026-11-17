@@ -1,0 +1,33 @@
+.env
+.env.*
+!.env.example
+node_modules/
+tmp/
+evals/runs/*/private/
+*.log
+runtime/private/
+runtime/backups/
+frontend/dist/
+
+# Source snapshots exclude private research inputs and live business data.
+/data/*
+!/data/README.md
+/evals/*
+!/evals/templates/
+!/evals/README.md
+/docs/verification/
+/模型初筛测试_2026-11-09/
+/.prd-revision-helpers/
+**/__pycache__/
+*.py[cod]
+**/node_modules/
+**/dist/
+**/.git/
+**/site.tar.gz
+portfolio/index.html
+/许飞朋友_产品作品集.html
+prototype/previews/
+
+# Local authoring and provider state never belongs in the GitHub snapshot.
+.DS_Store
+Thumbs.db

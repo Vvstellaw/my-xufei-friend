@@ -1,0 +1,2 @@
+# Preserve snapshot bytes, including hashes of the frozen expression profile.
+* -text

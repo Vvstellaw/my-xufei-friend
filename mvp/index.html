@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5ef">
+  <title>我的一个许飞朋友 · 真实聊天测试</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="side-brand"><span class="line"></span> 一段可以慢慢说的话</div>
+    <h1>我的一个<br>许飞朋友<span>从日常，聊到心里。</span></h1>
+    <p class="intro">带着一点真实的表达，<br>认真听你说眼前的事。</p>
+    <details id="test-panel" class="test-panel">
+      <summary>资料与测试选项 <span>＋</span></summary>
+      <div class="source-card">
+        <div class="eyebrow">本次参考材料 · 01</div>
+        <h2>少年去游荡</h2>
+        <p>许飞署名长文 · 截图标注于2016年<br>已整理24段，原始发布页待核实。</p>
+        <a href="/materials/article" target="_blank" rel="noopener">读文章与原始截图 ↗</a>
+      </div>
+      <label class="switch-row" for="use-materials"><span>使用文章资料<small>按话题选取相关段落</small></span><input type="checkbox" id="use-materials" checked role="switch"></label>
+      <label class="switch-row" for="allow-web"><span>需要时联网核对<small>公开近事、节目与引语出处</small></span><input type="checkbox" id="allow-web" checked role="switch"></label>
+      <p class="fine">本轮已加强文艺表达，以你提供的十张图片配文作为主要语感参考。文章用于补充事实，其他话题照常聊。两个开关分别控制文章和联网，不关闭朋友的表达风格；切换后会新开对话，原有对话仍保留。</p>
+      <label class="history-label" for="sessions">本机对话</label>
+      <select id="sessions" aria-label="切换本机对话"></select>
+      <button class="text-button" id="export">导出当前测试记录 ↗</button>
+      <button class="text-button" id="import-legacy" hidden>导入旧浏览器聊天 ↗</button>
+      <p class="fine">旧浏览器记录仍保留，点击后才导入这台电脑的服务；不会自动迁移。</p>
+    </details>
+    <details id="memory-panel" class="test-panel">
+      <summary>我记住的事 <span>＋</span></summary>
+      <label class="switch-row" for="memory-enabled"><span>使用并保存长期记忆<small>关闭后暂停新增和调用，聊天仍可接续</small></span><input type="checkbox" id="memory-enabled" checked role="switch"></label>
+      <p class="fine">可以说“记住：……”或点消息下的“记住这句”。这里只保存你明确选择的内容。删除记忆不会删除原聊天。</p>
+      <div id="memory-status" class="fine" role="status"></div>
+      <div id="memory-list"></div>
+    </details>
+    <p class="side-note">本地试用版<br>新聊天保存在这台电脑的服务中。<br>当前身份仅供本机开发，尚未接入正式登录。</p>
+  </aside>
+  <main class="chat-pane">
+    <header class="chat-header">
+      <div class="header-identity"><div class="avatar">飞</div><div><h2>我的一个许飞朋友</h2><p id="connection" role="status"><i></i> 正在连接…</p></div></div>
+      <button class="new-chat" id="new-chat">新对话 <span>＋</span></button>
+    </header>
+    <section id="messages" class="messages" aria-label="聊天记录"></section>
+    <div class="compose-area">
+      <div id="error" class="error" role="alert" hidden></div>
+      <form id="chat-form">
+        <label class="sr-only" for="message-input">聊天输入</label>
+        <textarea id="message-input" rows="1" maxlength="6000" placeholder="想说什么，都可以。"></textarea>
+        <button id="send" class="send" type="submit" aria-label="发送消息"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        <button id="stop" class="stop" type="button" hidden>停止</button>
+      </form>
+      <p class="compose-foot">AI 角色模拟 · 回复不代表许飞本人 <span id="mode-label">文章资料已开启</span></p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

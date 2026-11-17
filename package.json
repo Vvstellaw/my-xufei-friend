@@ -1,0 +1,44 @@
+{
+  "name": "my-xufei-friend",
+  "version": "0.3.0-alpha.1",
+  "private": true,
+  "engines": {
+    "node": ">=24.22.1"
+  },
+  "type": "module",
+  "scripts": {
+    "portfolio:build": "node portfolio/build.mjs",
+    "portfolio:preview": "node portfolio/server.mjs",
+    "start": "node mvp/server.mjs",
+    "build": "tsc -p frontend/tsconfig.json && vite build --config frontend/vite.config.ts",
+    "typecheck": "tsc -p frontend/tsconfig.json",
+    "dev": "vite --config frontend/vite.config.ts",
+    "test:stream": "node --test tests/frontend-stream.test.mjs",
+    "test:frontend": "node --test tests/frontend-store.test.mjs tests/frontend-stream.test.mjs",
+    "test:phone": "node --test tests/phone-access.test.mjs",
+    "phone:link": "node scripts/create_phone_link.mjs",
+    "share:start": "node scripts/start_friend_share.mjs",
+    "share:check": "node scripts/check_friend_share.mjs",
+    "test:share": "node --test tests/share-gateway.test.mjs",
+    "share:stability": "node scripts/check_share_stability.mjs",
+    "test:storage": "node --test tests/storage.test.mjs",
+    "test:runtime": "node --test tests/chat-runtime.test.mjs",
+    "test:memory": "node --test tests/memory.test.mjs",
+    "test:profile": "node mvp/friend-profile-check.mjs",
+    "test:knowledge": "node mvp/knowledge-check.mjs",
+    "test:smoke": "node mvp/smoke.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.16",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}
