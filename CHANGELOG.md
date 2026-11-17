@@ -32,6 +32,7 @@
 ### 版本对应
 
 - Git tag：`v0.3.0-alpha.1`。
+- 源码快照commit：[`41a65ed67b124f3a2e42256ff543d316a3daae7b`](https://github.com/Vvstellaw/my-xufei-friend/commit/41a65ed67b124f3a2e42256ff543d316a3daae7b)，已验证GitHub远端tag指向一致。
 - 应用版本：`package.json`、`package-lock.json`、`VERSION`均为`0.3.0-alpha.1`。
 - 表达配置：`friend-v2-frozen-20261116`。
 - 完整commit SHA通过`git rev-parse 'v0.3.0-alpha.1^{commit}'`获取；不在同一commit内硬编码自身SHA。

@@ -23,9 +23,11 @@
 
 | 版本 | 日期 | 主要内容 | 状态与commit对应 |
 | --- | --- | --- | --- |
-| [v0.3.0-alpha.1](https://github.com/Vvstellaw/my-xufei-friend/tree/v0.3.0-alpha.1) | 2026-11-17 | 首次GitHub完整代码快照；React三页、对话持久化、显式记忆、上下文组装、检索与实验性分享入口 | Alpha；该Git tag固定指向快照commit |
+| [v0.3.0-alpha.1](https://github.com/Vvstellaw/my-xufei-friend/tree/v0.3.0-alpha.1) | 2026-11-17 | 首次GitHub完整代码快照；React三页、对话持久化、显式记忆、上下文组装、检索与实验性分享入口 | Alpha；源码commit [41a65ed](https://github.com/Vvstellaw/my-xufei-friend/commit/41a65ed67b124f3a2e42256ff543d316a3daae7b) |
 
 完整变更、历史本地研发记录和限制见[CHANGELOG](CHANGELOG.md)；本次特性、检查与上传范围见[版本快照说明](docs/releases/v0.3.0-alpha.1.md)。此前本地package版本`0.2.0`不是已发布的GitHub版本，本仓库没有补造历史commit或tag。
+
+源码快照完整commit：`41a65ed67b124f3a2e42256ff543d316a3daae7b`。后续补充版本说明的文档提交不会移动此tag，也不改变这份源码快照。
 
 查看精确commit：
 
