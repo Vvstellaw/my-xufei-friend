@@ -38,6 +38,10 @@ git show --stat v0.3.0-alpha.1
 
 ## 技术链路
 
+![许飞式朋友 AI 聊天产品技术架构：离线数据建设、在线对话与检索、生成与返回](docs/images/architecture-mvp-rag.png)
+
+上图为整体设计示意。当前后端使用Node.js，GitHub归档代码与说明，人物原件和私有数据保存在本地；实际实现与待办见[架构说明](docs/ARCHITECTURE.md)。
+
 ```mermaid
 flowchart LR
   A[React聊天页面] --> B[Node对话runtime]
