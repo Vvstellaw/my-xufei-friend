@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {readFile,readdir} from 'node:fs/promises';
+import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import path from 'node:path';
 import {loadCorpus,PROMPT_VERSION} from './retrieval.mjs';
@@ -7,7 +7,7 @@ import {searchPlan,searchPublicWeb} from './web-search.mjs';
 import {startStyleWorker} from './style-worker.mjs';
 import {loadFriendProfile,FRIEND_VERSION} from './friend-profile.mjs';
 import {openChatStore} from './storage/chat-store.mjs';
-import {localIdentity} from './local-identity.mjs';
+import {accountController} from './account-http.mjs';
 import {deepSeekProvider} from './model-provider.mjs';
 import {createChatHandler} from './chat-handler.mjs';
 import {runtimeConfig} from './runtime-config.mjs';
@@ -34,10 +34,14 @@ const profile=await loadFriendProfile(root);
 const styleWorker=await startStyleWorker(root);
 const activeStyleVersion='editorial-style-v2';
 let store;
-try{store=await openChatStore({directory:process.env.FRIEND_DB_DIR||path.join(root,'runtime/private/chat-db')});}
+try{store=await openChatStore({directory:process.env.FRIEND_DB_DIR||path.join(root,'runtime/private/chat-db'),beforeAccountMigration:async db=>{
+  const backups=path.join(root,'runtime/backups');await mkdir(backups,{recursive:true});
+  await writeFile(path.join(backups,'pre-accounts-'+new Date().toISOString().replace(/[:.]/g,'-')+'.tar'),Buffer.from(await (await db.dumpDataDir('none')).arrayBuffer()));
+}});}
 catch(error){styleWorker.close();throw error;}
 const chatRuntime=createChatHandler({store,corpus,profile,styleWorker,model,generate:deepSeekProvider({apiKey,model,profile}),
   search:(history,enabled,signal)=>searchPublicWeb(searchPlan(history.at(-1).content,history.slice(0,-1),enabled),{apiKey,signal})});
+const accountHttp=accountController(store);
 const articlePath=path.join(path.dirname(corpus.metadataPath),'阅读.html');
 const cataloguePath=path.join(root,'data/02_整理工作区/资料目录.html');
 const rawPath=registeredMaterialPath(corpus.metadata.raw_path);
@@ -94,9 +98,11 @@ const handleRequest=async(req,res)=>{
     const access=phoneAccess.authorize(req,res,url);if(access.handled)return;
     if(req.method==='GET'&&url.pathname==='/api/health')return json(res,styleWorker.available()?200:503,{status:styleWorker.available()?'ok':'degraded',model,provider:'DeepSeek official',prompt_version:PROMPT_VERSION,style_version:activeStyleVersion,friend_version:FRIEND_VERSION,assembler_version:ASSEMBLER_VERSION,memory_version:MEMORY_VERSION,runtime_config_version:runtimeConfig.version,style_retrieval:styleWorker.available()?'local_bge_rrf':'unavailable',public_search:'DeepSeek Search API; automatic when relevant',materials:{source_id:'SRC-0004',title:corpus.metadata.title,paragraphs:corpus.paragraphs.length,status:corpus.metadata.source_status_label},storage:store.kind,mode:'local_development'});
     if(url.pathname.startsWith('/api/')){
-      const user=access.user||await localIdentity(req,res,store);
-      if(req.method==='GET'&&url.pathname==='/api/bootstrap')return json(res,200,{identity:onPhone?'手机内测配对':'本机开发身份',phone_client:onPhone,phone_available:!onPhone&&phoneAccess.available(),storage:store.kind,conversations:await store.listConversations(user)});
+      const identity=await accountHttp.identify(req,res,access.user),user=identity.user;
+      if(await accountHttp.handle(req,res,url,identity))return;
+      if(req.method==='GET'&&url.pathname==='/api/bootstrap')return json(res,200,{identity:identity.account?'账号用户':onPhone?'手机内测配对':'游客试用',auth:identity.auth,can_authenticate:identity.canAuthenticate,phone_client:onPhone,phone_available:!identity.account&&!onPhone&&phoneAccess.available(),storage:store.kind,conversations:await store.listConversations(user)});
       if(req.method==='POST'&&url.pathname==='/api/phone-link'){
+        if(identity.account)return json(res,409,{error:'请在手机HTTPS入口登录同一账号，账号不使用游客临时配对'});
         if(onPhone)return json(res,403,{error:'请在电脑端生成手机链接'});
         return json(res,201,phoneAccess.issue(user,req.headers['x-friend-space']==='qa'));
       }

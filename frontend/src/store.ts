@@ -1,21 +1,22 @@
 import {api,errorText,qa,requestHeaders} from './api';
 import {readEvents} from './stream';
 import {makeUuid} from './uuid';
-import type {Conversation,LegacySession,Memories,Memory,Message,MessagePage,MessageRow,Page,Phase,Preferences,Retrieval,Source,Stats} from './types';
+import type {AuthInfo,Conversation,LegacySession,Memories,Memory,Message,MessagePage,MessageRow,Page,Phase,Preferences,Retrieval,Source,Stats} from './types';
 
 interface ChatState {phase:Phase;messages:Message[];olderCursor:string|null;error:string;remoteGeneration:string|null}
 interface State {
   page:Page;phase:Phase;error:string;notice:string;conversations:Conversation[];activeId:string|null;
   chat:ChatState;busy:boolean;actionBusy:boolean;status:string;draft:string;
   memories:Memories&{phase:Phase;error:string};highlight:string|null;phoneAvailable:boolean;phoneClient:boolean;guestClient:boolean;
+  auth:AuthInfo;canAuthenticate:boolean;
 }
 const emptyChat=():ChatState=>({phase:'loading',messages:[],olderCursor:null,error:'',remoteGeneration:null});
 const key='friend-server-ui-v1'+(qa?'-qa':'');
 const toMessage=(row:MessageRow):Message=>({id:row.id,clientId:row.client_message_id,role:row.role,text:row.content,createdAt:row.created_at,originalTime:row.meta?.original_time,stats:row.meta?.stats,retrieval:row.meta?.retrieval});
 const uid=makeUuid;
-function readPrefs():Preferences {
+function readPrefs(storageKey=key):Preferences {
   try{
-    const raw=JSON.parse(localStorage.getItem(key)||'{}');
+    const raw=JSON.parse(localStorage.getItem(storageKey)||'{}');
     const drafts=Object.fromEntries(Object.entries(raw.drafts||{}).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));
     const outbox:Preferences['outbox']={};for(const [id,entry] of Object.entries(raw.outbox||{})){const value=entry as {clientId?:unknown;content?:unknown};if(value&&typeof value.clientId==='string'&&typeof value.content==='string'&&value.content.length<=6000)outbox[id]={clientId:value.clientId,content:value.content};}
     const scrolls=Object.fromEntries(Object.entries(raw.scrolls||{}).filter((entry):entry is [string,number]=>typeof entry[1]==='number'&&Number.isFinite(entry[1])&&entry[1]>=0));
@@ -23,7 +24,10 @@ function readPrefs():Preferences {
   }catch{return {drafts:{},outbox:{},scrolls:{}};}
 }
 export class FriendStore {
-  private state:State={page:'chat',phase:'loading',error:'',notice:'',conversations:[],activeId:null,chat:emptyChat(),busy:false,actionBusy:false,status:'',draft:'',memories:{phase:'loading',error:'',enabled:true,items:[]},highlight:null,phoneAvailable:false,phoneClient:false,guestClient:false};
+  private state:State={page:'chat',phase:'loading',error:'',notice:'',conversations:[],activeId:null,chat:emptyChat(),busy:false,actionBusy:false,status:'',draft:'',memories:{phase:'loading',error:'',enabled:true,items:[]},highlight:null,phoneAvailable:false,phoneClient:false,guestClient:false,auth:{kind:'guest',user_id:'initial'},canAuthenticate:location.protocol==='https:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)};
+  private storageKey=key;
+  private identityEpoch=0;
+  private bootstrapId=0;
   private listeners=new Set<()=>void>();
   private prefs=readPrefs();
   private cache=new Map<string,ChatState>();
@@ -37,7 +41,7 @@ export class FriendStore {
   snapshot=()=>this.state;
   private patch(part:Partial<State>){this.state={...this.state,...part};for(const notify of this.listeners)notify();}
   private chat(part:Partial<ChatState>){const chat={...this.state.chat,...part};if(this.state.activeId)this.cache.set(this.state.activeId,chat);this.patch({chat});}
-  private persist(){try{localStorage.setItem(key,JSON.stringify(this.prefs));}catch{this.notify('浏览器未能保存草稿，已保存的聊天不受影响。');}}
+  private persist(){try{localStorage.setItem(this.storageKey,JSON.stringify(this.prefs));}catch{this.notify('浏览器未能保存草稿，已保存的聊天不受影响。');}}
   notify=(notice:string)=>{clearTimeout(this.noticeTimer);this.patch({notice});this.noticeTimer=setTimeout(()=>this.patch({notice:''}),4500);};
   dismissError=()=>this.patch({error:''});
   navigate=(page:Page)=>{this.patch({page});if(page==='memory'&&this.state.memories.phase==='error')void this.loadMemories();};
@@ -49,19 +53,35 @@ export class FriendStore {
   get failedMessage(){return !this.state.chat.remoteGeneration&&this.state.chat.messages.at(-1)?.role==='user'?this.state.chat.messages.at(-1):null;}
   get locked(){return this.state.busy||this.state.actionBusy||!!this.state.chat.remoteGeneration;}
 
-  start=()=>{if(this.started)return;this.started=true;void this.bootstrap();};
-  bootstrap=async()=>{
+  private clearIdentityView(){this.identityEpoch++;this.bootstrapId++;this.loadId++;this.controller?.abort();this.controller=null;this.generation=null;this.cache.clear();clearTimeout(this.poll);this.patch({phase:'loading',conversations:[],activeId:null,chat:emptyChat(),draft:'',highlight:null,busy:false,memories:{phase:'loading',error:'',enabled:true,items:[]}});}
+  private broadcastAuth(){try{localStorage.setItem(key+':auth-change',Date.now()+':'+uid());}catch{}}
+  start=()=>{if(this.started)return;this.started=true;if(typeof window!=='undefined')window.addEventListener('storage',event=>{if(event.key===key+':auth-change'){this.clearIdentityView();void this.bootstrap();}});void this.bootstrap();};
+  authenticate=async(mode:'login'|'register',values:{username:string;password:string;adoptGuest:boolean})=>{
+    if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});
+    const carried=mode==='register'&&values.adoptGuest?this.prefs:undefined;
+    try{const result=await api<{auth:AuthInfo}>('/api/auth/'+mode,'POST',values);this.clearIdentityView();this.patch({auth:result.auth});this.broadcastAuth();await this.bootstrap(carried?{prefs:carried,userId:result.auth.user_id}:undefined);this.notify(mode==='register'?'账号已注册，聊天已按你的选择保存。':'已登录。');}
+    finally{this.patch({actionBusy:false});}
+  };
+  logout=async()=>{if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});try{await api('/api/auth/logout','POST',{});this.clearIdentityView();this.patch({auth:{kind:'guest',user_id:'initial'}});this.broadcastAuth();await this.bootstrap();this.notify('已退出，账号里的记录仍会保留。');}finally{this.patch({actionBusy:false});}};
+  changePassword=async(currentPassword:string,newPassword:string)=>{if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});try{await api('/api/auth/password','POST',{currentPassword,newPassword});this.broadcastAuth();this.notify('密码已修改，旧登录会话已失效。');}finally{this.patch({actionBusy:false});}};
+  bootstrap=async(transfer?:{prefs:Preferences;userId:string})=>{
+    const sequence=++this.bootstrapId;
     this.patch({phase:'loading',error:''});
     try{
-      await api('/api/health');const result=await api<{conversations:Conversation[];phone_available?:boolean;phone_client?:boolean;guest_client?:boolean}>('/api/bootstrap');
+      await api('/api/health');const result=await api<{conversations:Conversation[];phone_available?:boolean;phone_client?:boolean;guest_client?:boolean;auth?:AuthInfo;can_authenticate?:boolean}>('/api/bootstrap');
+      if(sequence!==this.bootstrapId)return;
+      const auth=result.auth||{kind:'guest' as const,user_id:'legacy'},nextKey=result.auth?key+':'+auth.user_id:key;
+      this.patch({auth,canAuthenticate:result.can_authenticate??this.state.canAuthenticate});
+      if(nextKey!==this.storageKey){this.identityEpoch++;this.loadId++;this.cache.clear();this.storageKey=nextKey;this.prefs=transfer?.userId===auth.user_id?transfer.prefs:readPrefs(nextKey);this.patch({conversations:[],activeId:null,chat:emptyChat(),draft:'',memories:{phase:'loading',error:'',enabled:true,items:[]}});}
       if(!Array.isArray(result.conversations))throw new Error('聊天列表未能读取，请重试。');
       let conversations=result.conversations;
       if(!conversations.length)conversations=[await api<Conversation>('/api/conversations','POST',{useMaterials:true,allowWeb:true})];
+      if(sequence!==this.bootstrapId)return;
       const activeId=conversations.some(c=>c.id===this.prefs.active)?this.prefs.active!:conversations[0].id;
-      this.patch({phase:'ready',conversations,activeId,draft:this.prefs.drafts[activeId]||'',phoneAvailable:result.phone_available===true,phoneClient:result.phone_client===true,guestClient:result.guest_client===true});
+      this.patch({phase:'ready',conversations,activeId,draft:this.prefs.drafts[activeId]||'',auth,canAuthenticate:result.can_authenticate??this.state.canAuthenticate,phoneAvailable:result.phone_available===true,phoneClient:result.phone_client===true,guestClient:result.guest_client===true});
       this.prefs.active=activeId;this.persist();
       await Promise.all([this.loadChat(activeId),this.loadMemories()]);
-    }catch(error){this.patch({phase:'error',error:errorText(error)});}
+    }catch(error){if(sequence===this.bootstrapId)this.patch({phase:'error',error:errorText(error)});}
   };
   loadChat=async(id=this.state.activeId,older=false)=>{
     if(!id)return;const sequence=++this.loadId;
@@ -140,9 +160,10 @@ export class FriendStore {
     if(this.state.chat.remoteGeneration)await this.loadChat();
   };
   loadMemories=async()=>{
+    const epoch=this.identityEpoch;
     this.patch({memories:{...this.state.memories,phase:'loading',error:''}});
-    try{const result=await api<Memories>('/api/memories');if(!Array.isArray(result.items))throw new Error('记忆未能读取，请重试。');this.patch({memories:{...result,phase:'ready',error:''}});}
-    catch(error){this.patch({memories:{...this.state.memories,phase:'error',error:errorText(error)}});}
+    try{const result=await api<Memories>('/api/memories');if(epoch!==this.identityEpoch)return;if(!Array.isArray(result.items))throw new Error('记忆未能读取，请重试。');this.patch({memories:{...result,phase:'ready',error:''}});}
+    catch(error){if(epoch===this.identityEpoch)this.patch({memories:{...this.state.memories,phase:'error',error:errorText(error)}});}
   };
   remember=async(message:Message)=>{
     if(this.locked||message.pending)return;
@@ -164,6 +185,7 @@ export class FriendStore {
     this.patch({page:'chat',highlight:source.id});
   };
   legacySessions=():LegacySession[]=>{
+    if(this.state.auth.kind==='account')return [];
     try{const legacy=JSON.parse(localStorage.getItem('xufei-live-mvp-v1'+(qa?'-qa':''))||'{}');return Array.isArray(legacy.sessions)?legacy.sessions.filter((s:LegacySession)=>Array.isArray(s.messages)&&s.messages.length&&!this.state.conversations.some(c=>c.legacy_import_id===s.id)):[];}catch{return [];}
   };
   importLegacy=async()=>{

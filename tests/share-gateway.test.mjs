@@ -43,7 +43,8 @@ test('shared invite admits independent guests; credentials, origin and private r
   const base=`http://127.0.0.1:${gateway.address().port}`,invite='/invite/'+state.invite;
   const request=(p,options={})=>httpFetch(base+p,{...options,headers:{Host:'friends.example',...options.headers}});
   const live=await request('/_share/live');assert.equal(live.status,200);assert.deepEqual(await live.json(),{service:'xufei-friend-share',status:'ok'});assert.equal(Object.keys(state.guests).length,0,'heartbeat does not create visitors');assert.equal(seen.length,0,'heartbeat never reaches the model/backend');
-  assert.equal((await request('/')).status,403);
+  assert.equal((await request('/')).status,200,'public UI must let existing accounts reach login without a new invite');
+  assert.equal((await request('/api/bootstrap')).status,403,'uninvited guests still cannot read records');
   assert.equal((await request(invite,{headers:{Host:'wrong.example'}})).status,403);
   const landing=await request(invite);assert.equal(landing.status,200);assert.equal(landing.headers.get('referrer-policy'),'same-origin');assert.equal(Object.keys(state.guests).length,0,'previews create no visitor');
   assert.equal((await request(invite,{method:'POST',headers:{Origin:'null'}})).status,403);

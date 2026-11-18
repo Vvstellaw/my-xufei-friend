@@ -1,5 +1,7 @@
 # 本地数据维护脚本
 
+账号版本固定入口资源更新：先在项目根目录运行`npm run build`，再运行`node scripts/sync_friend_entry_assets.mjs`。后者只复制公开HTML/JS/CSS到`hosting/friend-entry/worker/assets.json`；然后在入口项目中构建、校验并通过Sites原有私有发布流程更新。它不包含密钥或聊天库，也不改变网站访问权限。
+
 第一轮新增 pipeline_round1.py（原件／已核对视觉转写到文字、定位与片段）和 index_pipeline_round1.py（本地中文向量、混合检索与开发来源评测）。输入、排除规则和复现命令见 [完成报告](../data/02_整理工作区/批次结果/round1-2026-11-14/完成报告.md)。项目内依赖和模型缓存在 tmp/pipeline-runtime/。
 
 `collect_public_sources.mjs` 定向采集明确的公开地址，仅保存原始HTTP响应和请求日志，不清洗或导入RAG。配置放在 `data/04_管理记录/采集记录/批次/candidates.json`，每个目标指定 `storage_directory`，或使用 `原始材料目录.json` 中已有材料的位置。原件写入 `01_原始材料` 对应中文材料文件夹；请求日志写入其 `采集记录/attempt-编号`。重复采集生成新文件，不覆盖原件，不再创建inbox。

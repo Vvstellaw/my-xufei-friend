@@ -38,7 +38,7 @@ export function createEntry({fetcher=fetch,now=Date.now,assets=ASSETS}={}){
       // Public frontend files contain no records or credentials. Personalized
       // requests and admission still use the existing authorization gateway.
       const allowed=p==='/'||p==='/favicon.ico'||/^\/invite\/[a-f0-9]{64}$/.test(p)||p==='/materials/article'||p==='/materials/original.jpg'
-        ||p==='/api/health'||p==='/api/bootstrap'||p==='/api/conversations'||p==='/api/chat'||p==='/api/import-legacy'||p==='/api/memory-settings'
+        ||/^\/api\/auth\/(me|register|login|logout|password)$/.test(p)||p==='/api/health'||p==='/api/bootstrap'||p==='/api/conversations'||p==='/api/chat'||p==='/api/import-legacy'||p==='/api/memory-settings'
         ||/^\/api\/conversations\/[a-f0-9-]+\/messages$/.test(p)||/^\/api\/generations\/[a-f0-9-]+\/stop$/.test(p)||/^\/api\/memories(?:\/[a-f0-9-]+(?:\/source)?)?$/.test(p);
       if(!allowed)return json(404,{error:'页面不存在'});
       if(!env.ROUTES)return offline(api);
@@ -52,7 +52,9 @@ export function createEntry({fetcher=fetch,now=Date.now,assets=ASSETS}={}){
       if(response.status>=500||(!type&&!response.headers.get('location')))return offline(api);
       if(api&&!type.includes('application/json')&&!type.includes('text/event-stream'))return offline(true);
       const safe=new Headers(headers);
-      for(const name of ['content-type','location','set-cookie','x-accel-buffering']){const value=response.headers.get(name);if(value)safe.set(name,value);}
+      for(const name of ['content-type','location','x-accel-buffering']){const value=response.headers.get(name);if(value)safe.set(name,value);}
+      const setCookies=typeof response.headers.getSetCookie==='function'?response.headers.getSetCookie():response.headers.getAll('Set-Cookie');
+      for(const value of setCookies)safe.append('Set-Cookie',value);
       const location=safe.get('location');if(location&&!location.startsWith('/'))return offline(api);
       return new Response(response.body,{status:response.status,headers:safe});
     }catch{return offline(api);}

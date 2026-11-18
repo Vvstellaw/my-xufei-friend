@@ -34,6 +34,8 @@ export function createShareGateway({state,origin,upstream='http://127.0.0.1:4174
   const routeAllowed=(method,p)=>{
     if(method==='GET'&&(p==='/'||p==='/favicon.ico'||p==='/materials/article'||p==='/materials/original.jpg'||/^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(p)))return true;
     if(method==='GET'&&['/api/health','/api/bootstrap','/api/memories'].includes(p))return true;
+    if(method==='GET'&&p==='/api/auth/me')return true;
+    if(method==='POST'&&/^\/api\/auth\/(register|login|logout|password)$/.test(p))return true;
     if(method==='POST'&&['/api/conversations','/api/chat','/api/memories','/api/import-legacy'].includes(p))return true;
     if(method==='PATCH'&&p==='/api/memory-settings')return true;
     if(method==='GET'&&/^\/api\/conversations\/[a-f0-9-]+\/messages$/i.test(p))return true;
@@ -71,25 +73,31 @@ export function createShareGateway({state,origin,upstream='http://127.0.0.1:4174
         }
         res.writeHead(303,{...baseHeaders,'Referrer-Policy':'no-referrer',Location:'/#chat','Set-Cookie':`__Host-friend_guest=${guest}.${sign(guest)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800`});return res.end();
       }
-      if(!guest){
-        if(url.pathname.startsWith('/api/'))return json(res,403,{error:'请从朋友发来的邀请链接进入内测。'});
-        return page(res,403,'从邀请链接进来吧','<p>请打开朋友发给你的完整内测邀请链接，再点击“开始聊天”。</p>');
-      }
+      const parsed=cookies(req),accountCookies=['__Host-friend_account','__Host-friend_trial'].filter(name=>/^[a-f0-9]{64}$/.test(parsed[name]||'')).map(name=>name+'='+parsed[name]);
+      if(!guest&&req.method==='POST'&&url.pathname==='/api/auth/register')return json(res,403,{error:'注册请先使用朋友发来的邀请链接试用'});
+      const publicEntry=req.method==='GET'&&(url.pathname==='/'||url.pathname.startsWith('/assets/')||url.pathname==='/favicon.ico'||url.pathname==='/api/health');
+      const publicAuth=url.pathname.startsWith('/api/auth/');
+      if(!guest&&!publicEntry&&!publicAuth&&!parsed['__Host-friend_account'])return json(res,403,{error:'请从朋友发来的邀请链接进入试用，或登录已有账号。'});
       if(!routeAllowed(req.method,url.pathname))return json(res,404,{error:'页面不存在'});
+      const outgoing={Cookie:[...(guest?[`friend_local=${backendToken(guest)}`]:[]),...accountCookies].join('; '),Origin:target.origin,'X-Friend-HTTPS':'1',...(!guest?{'X-Friend-Account-Required':'1'}:{})};
       if(req.method==='POST'&&url.pathname==='/api/chat'){
-        const today=day(clock()),record=state.guests[guest];
+        let account=null;
+        if(parsed['__Host-friend_account']){const check=await fetch(target.origin+'/api/auth/me',{headers:outgoing,signal:AbortSignal.timeout(10000)});const result=await check.json();if(check.ok&&result.auth?.kind==='account')account=result.auth;}
+        if(!guest&&!account)return json(res,401,{error:'登录已失效，请重新登录'});
+        state.accountUsage||={};
+        const today=day(clock()),record=account?(state.accountUsage[account.id]||={day:today,used:0}):state.guests[guest];
         if(record.day!==today){record.day=today;record.used=0;}
         if(state.usage.day!==today)state.usage={day:today,used:0};
         if(record.used>=limits.perGuest||state.usage.used>=limits.total)return json(res,429,{error:'今天的内测对话额度已用完，明天再来聊吧。'});
         record.used++;state.usage.used++;await save();
       }
-      const outgoing={Cookie:`friend_local=${backendToken(guest)}`,Origin:target.origin};
       if(req.headers['content-type'])outgoing['Content-Type']=req.headers['content-type'];
       if(req.headers['content-length'])outgoing['Content-Length']=req.headers['content-length'];
       const proxy=http.request(new URL(url.pathname+url.search,target),{method:req.method,headers:outgoing},up=>{
         const safe={...baseHeaders};for(const name of ['content-type','x-accel-buffering'])if(up.headers[name])safe[name]=up.headers[name];
+        if(up.headers['set-cookie'])safe['Set-Cookie']=up.headers['set-cookie'].filter(value=>/^__Host-friend_(account|trial)=/.test(value));
         if(url.pathname==='/api/bootstrap'&&up.statusCode===200){
-          let data='';up.setEncoding('utf8');up.on('data',chunk=>{data+=chunk;});up.on('end',()=>{try{const boot=JSON.parse(data);json(res,200,{...boot,identity:'朋友内测访客',phone_client:false,phone_available:false,guest_client:true});}catch{json(res,502,{error:'聊天服务暂时没有接上，请稍后再试。'});}});up.on('error',()=>res.destroy());
+          let data='';up.setEncoding('utf8');up.on('data',chunk=>{data+=chunk;});up.on('end',()=>{try{const boot=JSON.parse(data);json(res,200,{...boot,identity:boot.auth?.kind==='account'?'账号用户':'朋友内测访客',phone_client:false,phone_available:false,guest_client:true});}catch{json(res,502,{error:'聊天服务暂时没有接上，请稍后再试。'});}});up.on('error',()=>res.destroy());
         }else{
           const gzip=(req.headers['accept-encoding']||'').split(',').some(part=>part.split(';')[0].trim()==='gzip'&&!/;\s*q=0(?:\.0*)?\s*$/.test(part));
           const compress=gzip&&up.statusCode===200&&/^(text\/(html|css|javascript)|application\/javascript)/.test(String(up.headers['content-type']||''));

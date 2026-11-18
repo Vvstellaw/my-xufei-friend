@@ -3,6 +3,7 @@ import {mkdir,readFile,writeFile,open,unlink} from 'node:fs/promises';
 import {randomUUID,createHash} from 'node:crypto';
 import path from 'node:path';
 import {memoryRepository} from './memory-store.mjs';
+import {accountRepository} from './account-store.mjs';
 
 export function problem(status,message){return Object.assign(new Error(message),{status});}
 export const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -27,13 +28,18 @@ async function lockDirectory(directory){
   throw new Error('无法取得聊天数据库锁');
 }
 
-export async function openChatStore({directory,restoreBlob}={}){
+export async function openChatStore({directory,restoreBlob,beforeAccountMigration,authClock=Date.now}={}){
   const release=await lockDirectory(directory);
   let db;
   try{
     db=await PGlite.create(directory,restoreBlob?{loadDataDir:restoreBlob}:{});
     await db.exec(await readFile(new URL('./001_chat.sql',import.meta.url),'utf8'));
     await db.exec(await readFile(new URL('./002_memory.sql',import.meta.url),'utf8'));
+    if(!await first(db,'SELECT version FROM schema_migrations WHERE version=3')){
+      if(beforeAccountMigration)await beforeAccountMigration(db);
+      const accountSql=await readFile(new URL('./003_accounts.sql',import.meta.url),'utf8');
+      await db.transaction(tx=>tx.exec(accountSql));
+    }
     await db.query("UPDATE generations SET status='interrupted',error_code='server_restarted',finished_at=now() WHERE status='running'");
   }catch(error){await db?.close();await release();throw error;}
   const owned=async(tx,user,conversation)=>{
@@ -44,6 +50,7 @@ export async function openChatStore({directory,restoreBlob}={}){
   return {
     kind:'pglite-postgresql-local',directory,
     memory:memoryRepository(db),
+    accounts:accountRepository(db,{clock:authClock}),
     async identity(token){
       if(!/^[a-f0-9]{64}$/.test(token))throw problem(400,'本地身份格式不正确');
       const row=await first(db,'INSERT INTO users(id,token_hash) VALUES($1,$2) ON CONFLICT(token_hash) DO UPDATE SET token_hash=excluded.token_hash RETURNING id',[randomUUID(),hash(token)]);

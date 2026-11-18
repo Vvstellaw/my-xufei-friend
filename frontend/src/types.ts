@@ -1,5 +1,6 @@
 export type Page='chat'|'memory'|'settings';
 export type Phase='loading'|'ready'|'error';
+export interface AuthInfo {kind:'guest'|'account';user_id:string;username?:string|null;id?:string}
 export interface Conversation {
   id:string; title:string; use_materials:boolean; allow_web:boolean;
   created_at:string; updated_at:string; legacy_import_id?:string|null;
