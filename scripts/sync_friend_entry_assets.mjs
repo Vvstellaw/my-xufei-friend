@@ -5,6 +5,7 @@ const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const assets={};
 const add=async(route,file,type)=>{assets[route]={type,data:(await readFile(file)).toString('base64')};};
 await add('/',path.join(root,'frontend/dist/index.html'),'text/html; charset=utf-8');
+await add('/privacy',path.join(root,'frontend/dist/privacy.html'),'text/html; charset=utf-8');
 for(const file of (await readdir(path.join(root,'frontend/dist/assets'))).sort()){
   if(!/^[a-zA-Z0-9_-]+\.(js|css)$/.test(file))continue;
   await add('/assets/'+file,path.join(root,'frontend/dist/assets',file),file.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8');

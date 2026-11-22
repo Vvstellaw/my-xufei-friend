@@ -21,10 +21,16 @@ export function accountController(store){
     async handle(req,res,url,identity){
       if(!url.pathname.startsWith('/api/auth/'))return false;
       if(url.pathname==='/api/auth/me'&&req.method==='GET'){json(res,200,{auth:identity.auth,can_authenticate:identity.canAuthenticate});return true;}
-      if(req.method!=='POST'||!['/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/password'].includes(url.pathname))throw problem(404,'接口不存在');
+      if(req.method!=='POST'||!['/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/password','/api/auth/recovery-code','/api/auth/recover','/api/auth/delete'].includes(url.pathname))throw problem(404,'接口不存在');
       if(req.headers.origin!==`http://${req.headers.host}`)throw problem(403,'请求来源不允许');
       if(!identity.canAuthenticate)throw problem(403,'账号操作请使用HTTPS入口，或在电脑localhost测试');
       const input=await body(req);
+      if(url.pathname==='/api/auth/recovery-code'){json(res,200,await store.accounts.recoveryCode({token:identity.token,space:identity.space,password:input.password}));return true;}
+      if(url.pathname==='/api/auth/recover'){json(res,200,await store.accounts.recover({username:input.username,recoveryCode:input.recoveryCode,newPassword:input.newPassword,space:identity.space}));return true;}
+      if(url.pathname==='/api/auth/delete'){
+        const result=await store.accounts.remove({token:identity.token,space:identity.space,password:input.password,confirmation:input.confirmation});
+        appendCookie(res,cookieValue(req,identity.names.account,'',0));appendCookie(res,cookieValue(req,identity.names.trial,randomBytes(32).toString('hex'),365*86400));json(res,200,result);return true;
+      }
       if(url.pathname==='/api/auth/logout'){
         await store.accounts.logout(identity.token);appendCookie(res,cookieValue(req,identity.names.account,'',0));
         appendCookie(res,cookieValue(req,identity.names.trial,randomBytes(32).toString('hex'),365*86400));json(res,200,{ok:true});return true;

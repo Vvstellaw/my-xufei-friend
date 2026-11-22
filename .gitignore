@@ -7,6 +7,7 @@ evals/runs/*/private/
 *.log
 runtime/private/
 runtime/backups/
+/deployment/private/
 frontend/dist/
 
 # Source snapshots exclude private research inputs and live business data.

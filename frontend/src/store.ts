@@ -64,6 +64,14 @@ export class FriendStore {
   };
   logout=async()=>{if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});try{await api('/api/auth/logout','POST',{});this.clearIdentityView();this.patch({auth:{kind:'guest',user_id:'initial'}});this.broadcastAuth();await this.bootstrap();this.notify('已退出，账号里的记录仍会保留。');}finally{this.patch({actionBusy:false});}};
   changePassword=async(currentPassword:string,newPassword:string)=>{if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});try{await api('/api/auth/password','POST',{currentPassword,newPassword});this.broadcastAuth();this.notify('密码已修改，旧登录会话已失效。');}finally{this.patch({actionBusy:false});}};
+  deleteAccount=async(password:string,confirmation:string)=>{
+    if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});
+    try{await api('/api/auth/delete','POST',{password,confirmation});localStorage.removeItem(this.storageKey);this.clearIdentityView();this.patch({auth:{kind:'guest',user_id:'initial'}});this.broadcastAuth();await this.bootstrap();this.notify('账号及在线记录已删除。');}finally{this.patch({actionBusy:false});}
+  };
+  exportAll=async()=>{
+    const epoch=this.identityEpoch,data=await api('/api/data/export');if(epoch!==this.identityEpoch)throw new Error('账号已变化，请重新导出');
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='许飞朋友-全部记录-'+new Date().toISOString().slice(0,10)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.notify('全部已保存记录已导出。');
+  };
   bootstrap=async(transfer?:{prefs:Preferences;userId:string})=>{
     const sequence=++this.bootstrapId;
     this.patch({phase:'loading',error:''});

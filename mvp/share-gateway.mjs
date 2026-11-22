@@ -32,10 +32,11 @@ export function createShareGateway({state,origin,upstream='http://127.0.0.1:4174
     return match&&equal(match[2],sign(match[1]))&&state.guests[match[1]]?.expires>clock()?match[1]:null;
   };
   const routeAllowed=(method,p)=>{
-    if(method==='GET'&&(p==='/'||p==='/favicon.ico'||p==='/materials/article'||p==='/materials/original.jpg'||/^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(p)))return true;
+    if(method==='GET'&&(p==='/'||p==='/privacy'||p==='/favicon.ico'||p==='/materials/article'||p==='/materials/original.jpg'||/^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(p)))return true;
     if(method==='GET'&&['/api/health','/api/bootstrap','/api/memories'].includes(p))return true;
     if(method==='GET'&&p==='/api/auth/me')return true;
-    if(method==='POST'&&/^\/api\/auth\/(register|login|logout|password)$/.test(p))return true;
+    if(method==='POST'&&/^\/api\/auth\/(register|login|logout|password|recovery-code|recover|delete)$/.test(p))return true;
+    if(method==='GET'&&p==='/api/data/export')return true;
     if(method==='POST'&&['/api/conversations','/api/chat','/api/memories','/api/import-legacy'].includes(p))return true;
     if(method==='PATCH'&&p==='/api/memory-settings')return true;
     if(method==='GET'&&/^\/api\/conversations\/[a-f0-9-]+\/messages$/i.test(p))return true;
@@ -64,7 +65,7 @@ export function createShareGateway({state,origin,upstream='http://127.0.0.1:4174
       const invitation=url.pathname.match(/^\/invite\/([a-f0-9]{64})$/);
       if(invitation&&['GET','POST'].includes(req.method)){
         if(!equal(invitation[1],state.invite)||state.inviteExpires<=clock())return page(res,403,'邀请已失效','<p>请向邀请你的朋友索取新的内测链接。</p>');
-        if(req.method==='GET')return page(res,200,'我的一个许飞朋友',`<p>一个可以慢慢说话的 AI 朋友。</p><p>这是小范围内测。你的聊天和记忆会独立保存，不与其他访客共用。记录保存在发起人的电脑服务；清除浏览器数据后暂不能找回。电脑离线时，内测也会暂停。</p><form method="post" action="${url.pathname}"><button style="width:100%;background:#365b49;color:#fff;border:0;border-radius:12px;padding:15px;font-size:16px;margin:18px 0">开始聊天</button></form><p style="font-size:12px;color:#737e6d">AI角色参考公开表达构建，不代表许飞本人。此链接可以发给受邀朋友，每位访客有各自的聊天空间。</p>`);
+        if(req.method==='GET')return page(res,200,'我的一个许飞朋友',`<p>一个可以慢慢说话的 AI 朋友。</p><p>这是小范围内测。你的聊天和记忆会独立保存，不与其他访客共用。游客记录按当前浏览器区分，注册账号后可在其他设备登录接续。未绑定账号时清除浏览器数据，可能无法找回记录。</p><p><a href="/privacy">先了解数据保存与使用方式</a></p><form method="post" action="${url.pathname}"><button style="width:100%;background:#365b49;color:#fff;border:0;border-radius:12px;padding:15px;font-size:16px;margin:18px 0">开始聊天</button></form><p style="font-size:12px;color:#737e6d">AI角色参考公开表达构建，不代表许飞本人。此链接可以发给受邀朋友，每位访客有各自的聊天空间。</p>`);
         if(!guest){
           for(const [id,value] of Object.entries(state.guests))if(value.expires<=clock())delete state.guests[id];
           if(Object.keys(state.guests).length>=limits.guests)return page(res,429,'本轮内测名额已满','<p>请联系邀请你的朋友，稍后再来。</p>');
@@ -75,7 +76,7 @@ export function createShareGateway({state,origin,upstream='http://127.0.0.1:4174
       }
       const parsed=cookies(req),accountCookies=['__Host-friend_account','__Host-friend_trial'].filter(name=>/^[a-f0-9]{64}$/.test(parsed[name]||'')).map(name=>name+'='+parsed[name]);
       if(!guest&&req.method==='POST'&&url.pathname==='/api/auth/register')return json(res,403,{error:'注册请先使用朋友发来的邀请链接试用'});
-      const publicEntry=req.method==='GET'&&(url.pathname==='/'||url.pathname.startsWith('/assets/')||url.pathname==='/favicon.ico'||url.pathname==='/api/health');
+      const publicEntry=req.method==='GET'&&(url.pathname==='/'||url.pathname==='/privacy'||url.pathname.startsWith('/assets/')||url.pathname==='/favicon.ico'||url.pathname==='/api/health');
       const publicAuth=url.pathname.startsWith('/api/auth/');
       if(!guest&&!publicEntry&&!publicAuth&&!parsed['__Host-friend_account'])return json(res,403,{error:'请从朋友发来的邀请链接进入试用，或登录已有账号。'});
       if(!routeAllowed(req.method,url.pathname))return json(res,404,{error:'页面不存在'});

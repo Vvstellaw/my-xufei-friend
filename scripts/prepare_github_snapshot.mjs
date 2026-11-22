@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url))),command=process.argv[2]||'audit';
 if(!['stage','audit'].includes(command))throw new Error('Use stage or audit');
 const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true,maxBuffer:20*1024*1024});
-const roots=['mvp','frontend','scripts','tests','prototype','portfolio','hosting','docs'];
+const roots=['mvp','frontend','scripts','tests','prototype','portfolio','hosting','docs','deployment'];
 const skipped=new Set(['.git','node_modules','dist','__pycache__']);
 const extensions=new Set(['.mjs','.js','.cjs','.ts','.tsx','.py','.ps1','.html','.css','.json','.sql','.md','.yaml','.yml','.svg','.sh','.txt','.drawio']);
 const selected=[];
@@ -14,11 +14,11 @@ async function walk(relative){
   for(const item of await readdir(path.join(root,relative),{withFileTypes:true})){
     if(item.isSymbolicLink())continue;const name=path.posix.join(relative,item.name);
     if(item.isDirectory()){if(!skipped.has(item.name))await walk(name);}
-    else if(extensions.has(path.extname(name))||['.gitignore','.env.example'].includes(item.name))selected.push(name);
+    else if(extensions.has(path.extname(name))||['.gitignore','.env.example','Dockerfile','Caddyfile'].includes(item.name))selected.push(name);
   }
 }
 for(const directory of roots)await walk(directory);
-for(const file of ['README.md','CHANGELOG.md','TODO.md','VERSION','.gitignore','.gitattributes','.env.example','package.json','package-lock.json','资料怎么查看.md','data/README.md','runtime/README.md','evals/README.md'])selected.push(file);
+for(const file of ['README.md','CHANGELOG.md','TODO.md','VERSION','.gitignore','.gitattributes','.dockerignore','.env.example','package.json','package-lock.json','资料怎么查看.md','data/README.md','runtime/README.md','evals/README.md'])selected.push(file);
 await walk('evals/templates');
 const ignoredResult=spawnSync('git',['check-ignore','--stdin','-z'],{cwd:root,input:Buffer.from(selected.join('\0')+'\0'),windowsHide:true,maxBuffer:10*1024*1024});
 if(![0,1].includes(ignoredResult.status))throw new Error('git check-ignore failed');

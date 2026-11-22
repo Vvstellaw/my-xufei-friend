@@ -1,5 +1,6 @@
 import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
+import {dataRepository} from './data-store.mjs';
 const derive=promisify(scrypt),sha=value=>createHash('sha256').update(value).digest('hex');
 const first=async(db,sql,args=[]) => (await db.query(sql,args)).rows[0];
 const problem=(status,message)=>Object.assign(new Error(message),{status});
@@ -71,6 +72,46 @@ export function accountRepository(db,{clock=Date.now}={}){
       });attempts.delete(key);return result;
     },
     async logout(token){if(token)await db.query('DELETE FROM account_sessions WHERE token_hash=$1',[sha(token)]);},
+    async recoveryCode({token,space='main',password:value}){
+      const account=await this.resolve(token,space);if(!account)throw problem(401,'请先登录');
+      throttle(space+':recovery-code:'+account.id);
+      const row=await first(db,'SELECT * FROM accounts WHERE id=$1',[account.id]);
+      const digest=await checkedHash(value,row.password_salt);
+      if(!timingSafeEqual(Buffer.from(digest,'hex'),Buffer.from(row.password_hash,'hex')))throw problem(401,'密码不正确');
+      const code=randomBytes(32).toString('hex');
+      const updated=await first(db,'UPDATE accounts SET recovery_hash=$2 WHERE id=$1 AND password_hash=$3 AND EXISTS (SELECT 1 FROM account_sessions WHERE token_hash=$4 AND expires_at>$5) RETURNING id',[row.id,sha(code),row.password_hash,sha(token),new Date(clock()).toISOString()]);
+      if(!updated)throw problem(401,'登录已变化，请重新登录');return {recovery_code:code};
+    },
+    async recover({username,recoveryCode,newPassword,space='main'}){
+      const normalized=name(username);password(newPassword);throttle(space+':recover:'+normalized.key);
+      const code=typeof recoveryCode==='string'?recoveryCode.replace(/[\s-]/g,'').toLowerCase():'';
+      if(!/^[a-f0-9]{64}$/.test(code))throw problem(401,'用户名或恢复码不正确');
+      const row=await first(db,'SELECT * FROM accounts WHERE space=$1 AND username_key=$2',[space,normalized.key]);
+      if(!row?.recovery_hash||!timingSafeEqual(Buffer.from(sha(code),'hex'),Buffer.from(row.recovery_hash,'hex')))throw problem(401,'用户名或恢复码不正确');
+      const salt=randomBytes(16).toString('hex'),digest=await checkedHash(newPassword,salt);
+      await db.transaction(async tx=>{
+        const updated=await first(tx,'UPDATE accounts SET password_salt=$2,password_hash=$3,recovery_hash=NULL WHERE id=$1 AND recovery_hash=$4 RETURNING id',[row.id,salt,digest,row.recovery_hash]);
+        if(!updated)throw problem(401,'用户名或恢复码不正确');
+        await tx.query('DELETE FROM account_sessions WHERE account_id=$1',[row.id]);
+      });return {ok:true};
+    },
+    async remove({token,space='main',password:value,confirmation}){
+      const account=await this.resolve(token,space);if(!account)throw problem(401,'请先登录');
+      if(confirmation!==account.username)throw problem(400,'请输入当前用户名确认注销');
+      throttle(space+':delete:'+account.id);
+      const row=await first(db,'SELECT * FROM accounts WHERE id=$1',[account.id]);
+      const digest=await checkedHash(value,row.password_salt);
+      if(!timingSafeEqual(Buffer.from(digest,'hex'),Buffer.from(row.password_hash,'hex')))throw problem(401,'密码不正确');
+      await db.transaction(async tx=>{
+        const current=await first(tx,'SELECT password_hash FROM accounts WHERE id=$1 FOR UPDATE',[row.id]);
+        if(current?.password_hash!==row.password_hash||!await first(tx,'SELECT account_id FROM account_sessions WHERE token_hash=$1 AND expires_at>$2',[sha(token),new Date(clock()).toISOString()]))throw problem(401,'登录已变化，请重新登录');
+        await dataRepository(db).clearUser(tx,row.user_id);
+        await tx.query('DELETE FROM account_sessions WHERE account_id=$1',[row.id]);
+        await tx.query('DELETE FROM guest_claims WHERE account_id=$1',[row.id]);
+        await tx.query('DELETE FROM accounts WHERE id=$1',[row.id]);
+        await tx.query('DELETE FROM users WHERE id=$1',[row.user_id]);
+      });return {ok:true};
+    },
     async changePassword({token,space='main',currentPassword,newPassword}){
       const account=await this.resolve(token,space);if(!account)throw problem(401,'请先登录');
       password(currentPassword);password(newPassword);throttle(space+':password:'+account.id);
@@ -81,7 +122,7 @@ export function accountRepository(db,{clock=Date.now}={}){
       return db.transaction(async tx=>{
         if(!await first(tx,'SELECT account_id FROM account_sessions WHERE token_hash=$1 AND expires_at>$2',[sha(token),new Date(clock()).toISOString()]))throw problem(401,'请重新登录');
         // Do not allow an old password verified before a concurrent change to win.
-        const updated=await first(tx,'UPDATE accounts SET password_salt=$2,password_hash=$3 WHERE id=$1 AND password_hash=$4 RETURNING id,user_id,username',[row.id,salt,next,row.password_hash]);
+        const updated=await first(tx,'UPDATE accounts SET password_salt=$2,password_hash=$3,recovery_hash=NULL WHERE id=$1 AND password_hash=$4 RETURNING id,user_id,username',[row.id,salt,next,row.password_hash]);
         if(!updated)throw problem(409,'密码已在另一处修改，请重新登录');
         await tx.query('DELETE FROM account_sessions WHERE account_id=$1',[row.id]);return session(tx,updated,null);
       });

@@ -27,6 +27,7 @@ async function fixture(t){
     try{
       const url=new URL(req.url,'http://localhost'),identity=await controller.identify(req,res);
       if(await controller.handle(req,res,url,identity))return;
+      if(url.pathname==='/api/data/export')return send(200,await store.data.exportUser(identity.user));
       let body='';for await(const chunk of req)body+=chunk;const input=body?JSON.parse(body):{};
       if(url.pathname==='/api/bootstrap')return send(200,{auth:identity.auth,can_authenticate:true,conversations:await store.listConversations(identity.user)});
       if(url.pathname==='/api/import-legacy')return send(201,await store.importLegacy(identity.user,input));
@@ -95,4 +96,36 @@ test('claim rejects active generation and repeated/concurrent claims without par
   const results=await Promise.allSettled(['claim','other-claim'].map(username=>f.store.accounts.register({username,password:'x',guest})));
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(results.filter(r=>r.status==='rejected'&&r.reason.status===409).length,1);
   const winner=results.find(r=>r.status==='fulfilled').value;assert.equal((await f.store.listConversations(winner.account.user_id)).length,1);assert.equal((await f.store.listConversations(guest)).length,0);
+});
+
+test('recovery is one-use, full export is scoped, and deletion is authenticated and isolated',async t=>{
+  const f=await fixture(t),a=client(f.base),b=client(f.base);
+  const conv=await trial(a,'需要完整导出的记录');
+  const registered=await a.request('/api/auth/register','POST',{username:'Lifecycle',password:'x'});assert.equal(registered.status,201);
+  assert.equal((await b.request('/api/auth/register','POST',{username:'Other',password:'y'})).status,201);
+  const ownB=await trial(b,'另一账号保留');
+  for(let i=0;i<2;i++)await a.request('/api/import-legacy','POST',{id:randomUUID(),messages:Array.from({length:120},(_,n)=>({role:'user',text:'完整记录 '+n}))});
+  const exported=await a.request('/api/data/export');assert.equal(exported.value.conversations.length,3);assert.equal(exported.value.messages.length,241);assert(!JSON.stringify(exported.value).includes('password_hash'));
+  assert.equal((await b.request('/api/data/export')).value.messages.length,1);
+  assert.equal((await a.request('/api/auth/recovery-code','POST',{password:'bad'})).status,401);
+  const firstCode=(await a.request('/api/auth/recovery-code','POST',{password:'x'})).value.recovery_code;assert.match(firstCode,/^[a-f0-9]{64}$/);
+  const code=(await a.request('/api/auth/recovery-code','POST',{password:'x'})).value.recovery_code;
+  assert.equal((await client(f.base).request('/api/auth/recover','POST',{username:'Lifecycle',recoveryCode:firstCode,newPassword:'z'})).status,401);
+  const recovery={username:'Lifecycle',recoveryCode:code,newPassword:'z'};
+  const results=await Promise.all([client(f.base).request('/api/auth/recover','POST',recovery),client(f.base).request('/api/auth/recover','POST',recovery)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,401]);assert.equal((await a.request('/api/auth/me')).value.auth.kind,'guest');
+  assert.equal((await a.request('/api/auth/login','POST',{username:'Lifecycle',password:'x'})).status,401);
+  assert.equal((await a.request('/api/auth/login','POST',{username:'Lifecycle',password:'z'})).status,200);
+  const replacement=(await a.request('/api/auth/recovery-code','POST',{password:'z'})).value.recovery_code;
+  assert.equal((await a.request('/api/auth/password','POST',{currentPassword:'z',newPassword:'v'})).status,200);
+  assert.equal((await client(f.base).request('/api/auth/recover','POST',{username:'Lifecycle',recoveryCode:replacement,newPassword:'w'})).status,401);
+  assert.equal((await a.request('/api/auth/delete','POST',{password:'bad',confirmation:'Lifecycle'})).status,401);
+  assert.equal((await a.request('/api/auth/delete','POST',{password:'v',confirmation:'Other'})).status,400);
+  const activeConv=await f.store.createConversation(registered.value.auth.user_id);
+  const running=await f.store.begin(registered.value.auth.user_id,activeConv.id,{clientMessageId:randomUUID(),content:'测试运行中',configVersion:'test',model:'test'});
+  assert.equal((await a.request('/api/auth/delete','POST',{password:'v',confirmation:'Lifecycle'})).status,409);await f.store.fail(registered.value.auth.user_id,running.generation.id,'cancelled');
+  const token=a.jar.get('friend_account');assert.equal((await a.request('/api/auth/delete','POST',{password:'v',confirmation:'Lifecycle'})).status,200);
+  assert.equal(await f.store.accounts.resolve(token),null);assert.equal((await a.request('/api/auth/login','POST',{username:'Lifecycle',password:'v'})).status,401);
+  assert.equal((await b.request('/api/conversations/'+ownB.id+'/messages')).status,200);
+  const audit=await f.store.data.audit();assert(!audit.spaces.some(s=>s.account?.username==='Lifecycle'));assert(!audit.spaces.flatMap(s=>s.messages).some(m=>m.content==='需要完整导出的记录'));
 });

@@ -8,6 +8,7 @@ import {startStyleWorker} from './style-worker.mjs';
 import {loadFriendProfile,FRIEND_VERSION} from './friend-profile.mjs';
 import {openChatStore} from './storage/chat-store.mjs';
 import {accountController} from './account-http.mjs';
+import {startMaintenance} from './maintenance.mjs';
 import {deepSeekProvider} from './model-provider.mjs';
 import {createChatHandler} from './chat-handler.mjs';
 import {runtimeConfig} from './runtime-config.mjs';
@@ -34,14 +35,16 @@ const profile=await loadFriendProfile(root);
 const styleWorker=await startStyleWorker(root);
 const activeStyleVersion='editorial-style-v2';
 let store;
-try{store=await openChatStore({directory:process.env.FRIEND_DB_DIR||path.join(root,'runtime/private/chat-db'),beforeAccountMigration:async db=>{
+try{store=await openChatStore({directory:process.env.FRIEND_DB_DIR||path.join(root,'runtime/private/chat-db'),beforeMigration:async(db,version)=>{
   const backups=path.join(root,'runtime/backups');await mkdir(backups,{recursive:true});
-  await writeFile(path.join(backups,'pre-accounts-'+new Date().toISOString().replace(/[:.]/g,'-')+'.tar'),Buffer.from(await (await db.dumpDataDir('none')).arrayBuffer()));
+  await writeFile(path.join(backups,'pre-migration-'+version+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.tar'),Buffer.from(await (await db.dumpDataDir('none')).arrayBuffer()));
 }});}
 catch(error){styleWorker.close();throw error;}
 const chatRuntime=createChatHandler({store,corpus,profile,styleWorker,model,generate:deepSeekProvider({apiKey,model,profile}),
   search:(history,enabled,signal)=>searchPublicWeb(searchPlan(history.at(-1).content,history.slice(0,-1),enabled),{apiKey,signal})});
 const accountHttp=accountController(store);
+const maintenance=startMaintenance({store,directory:path.join(root,'runtime/backups'),onError:()=>console.error('自动备份失败，请检查磁盘与备份目录。')});
+try{await maintenance.backup();}catch(error){await maintenance.close();styleWorker.close();await store.close();throw error;}
 const articlePath=path.join(path.dirname(corpus.metadataPath),'阅读.html');
 const cataloguePath=path.join(root,'data/02_整理工作区/资料目录.html');
 const rawPath=registeredMaterialPath(corpus.metadata.raw_path);
@@ -50,6 +53,7 @@ const frontendAssets=await readdir(path.join(frontendPath,'assets'),{withFileTyp
 const allowedHosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`]);
 const staticFiles=new Map([
   ['/',[path.join(frontendPath,'index.html'),'text/html; charset=utf-8']],
+  ['/privacy',[path.join(frontendPath,'privacy.html'),'text/html; charset=utf-8']],
   ['/lab/',[path.join(here,'index.html'),'text/html; charset=utf-8']],
   ['/app.js',[path.join(here,'app.js'),'text/javascript; charset=utf-8']],
   ['/style.css',[path.join(here,'style.css'),'text/css; charset=utf-8']],
@@ -100,6 +104,7 @@ const handleRequest=async(req,res)=>{
     if(url.pathname.startsWith('/api/')){
       const identity=await accountHttp.identify(req,res,access.user),user=identity.user;
       if(await accountHttp.handle(req,res,url,identity))return;
+      if(req.method==='GET'&&url.pathname==='/api/data/export')return json(res,200,await store.data.exportUser(user));
       if(req.method==='GET'&&url.pathname==='/api/bootstrap')return json(res,200,{identity:identity.account?'账号用户':onPhone?'手机内测配对':'游客试用',auth:identity.auth,can_authenticate:identity.canAuthenticate,phone_client:onPhone,phone_available:!identity.account&&!onPhone&&phoneAccess.available(),storage:store.kind,conversations:await store.listConversations(user)});
       if(req.method==='POST'&&url.pathname==='/api/phone-link'){
         if(identity.account)return json(res,409,{error:'请在手机HTTPS入口登录同一账号，账号不使用游客临时配对'});
@@ -153,4 +158,8 @@ if(phoneServer){
 }
 server.listen(port,'127.0.0.1',()=>console.log(`Live chat ready: http://127.0.0.1:${port} | ${model} | SRC-0004 experiment`));
 server.on('error',error=>{styleWorker.close();phoneAccess.setReady(false);phoneServer?.close();void store.close();console.error(error.code==='EADDRINUSE'?`端口 ${port} 已占用，请检查是否已启动或修改 MVP_PORT。`:'本地服务启动失败');process.exitCode=1;});
-for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{void chatRuntime.shutdown();styleWorker.close();phoneServer?.close();server.close(async()=>{await store.close();process.exit(0);});});
+let stopping=false;
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{
+  if(stopping)return;stopping=true;
+  void(async()=>{await chatRuntime.shutdown();styleWorker.close();phoneServer?.close();await new Promise(resolve=>server.close(resolve));await maintenance.close();await store.close();process.exit(0);})();
+});

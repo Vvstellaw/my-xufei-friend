@@ -1,0 +1,10 @@
+{$FRIEND_DOMAIN} {
+  encode zstd gzip
+  request_body {
+    max_size 2MB
+  }
+  reverse_proxy app:4180 {
+    flush_interval -1
+    stream_timeout 5m
+  }
+}

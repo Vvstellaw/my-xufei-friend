@@ -1,6 +1,6 @@
 {
   "name": "my-xufei-friend",
-  "version": "0.4.0-alpha.1",
+  "version": "0.5.0-alpha.1",
   "private": true,
   "engines": {
     "node": ">=24.22.1"
@@ -15,7 +15,8 @@
     "dev": "vite --config frontend/vite.config.ts",
     "test:stream": "node --test tests/frontend-stream.test.mjs",
     "test:frontend": "node --test tests/frontend-store.test.mjs tests/frontend-stream.test.mjs",
-    "test:accounts": "node --test tests/accounts.test.mjs tests/frontend-accounts.test.mjs",
+    "test:accounts": "node --test tests/accounts.test.mjs tests/frontend-accounts.test.mjs tests/maintenance.test.mjs",
+    "deploy:prepare": "node scripts/prepare_deployment.mjs",
     "test:phone": "node --test tests/phone-access.test.mjs",
     "phone:link": "node scripts/create_phone_link.mjs",
     "share:start": "node scripts/start_friend_share.mjs",

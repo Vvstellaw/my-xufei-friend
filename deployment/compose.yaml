@@ -1,0 +1,37 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      FRIEND_DB_DIR: /app/runtime/private/chat-db
+    volumes:
+      - ./private/data:/app/data:ro
+      - ./private/models:/app/tmp/pipeline-runtime/models:ro
+      - ./private/runtime:/app/runtime
+    expose: ["4180"]
+    stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  https:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    env_file: .env
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  certificates:
+  caddy_config:
