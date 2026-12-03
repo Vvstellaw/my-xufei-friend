@@ -1,12 +1,14 @@
 import {retrieve,checkCitations,PROMPT_VERSION} from './retrieval.mjs';
 import {FRIEND_VERSION} from './friend-profile.mjs';
-import {assembleContext,ASSEMBLER_VERSION} from './context-assembler.mjs';
+import {assembleContext} from './context-assembler.mjs';
 import {uuid,problem} from './storage/chat-store.mjs';
 import {explicitMemory,selectMemories,MEMORY_VERSION} from './memory-service.mjs';
 import {runtimeConfig} from './runtime-config.mjs';
 
-export function createChatHandler({store,corpus,profile,styleWorker,model,generate,search}){
+export function createChatHandler({store,corpus,profile,styleWorker,model,generate,search,retrieve:retrieveForRuntime=retrieve,assemble:assembleForRuntime=assembleContext,styleVersion='editorial-style-v2'}){
   const active=new Map();
+  const friendVersion=profile?.manifest?.version||FRIEND_VERSION;
+  const promptVersion=friendVersion===FRIEND_VERSION?PROMPT_VERSION:'open-example-context-v1';
   let starting=0;
   return {
     async stop(user,id){
@@ -19,7 +21,7 @@ export function createChatHandler({store,corpus,profile,styleWorker,model,genera
       if(!body||!uuid(body.conversation_id)||!uuid(body.client_message_id)||typeof body.content!=='string'||!body.content.trim()||body.content.length>6000)throw problem(400,'会话或消息格式不正确');
       if(active.size+starting>=3)throw problem(429,'当前正在回复，请稍后再试');
       let turn;starting++;
-      try{turn=await store.begin(user,body.conversation_id,{clientMessageId:body.client_message_id,content:body.content,configVersion:FRIEND_VERSION,model,recentMessages:runtimeConfig.context.recent_messages,maxChars:runtimeConfig.context.recent_max_chars});}
+      try{turn=await store.begin(user,body.conversation_id,{clientMessageId:body.client_message_id,content:body.content,configVersion:friendVersion,model,recentMessages:runtimeConfig.context.recent_messages,maxChars:runtimeConfig.context.recent_max_chars});}
       finally{starting--;}
       const send=(event,data)=>{if(!res.destroyed)res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);};
       res.writeHead(200,{...headers,'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive','X-Accel-Buffering':'no'});
@@ -48,16 +50,16 @@ export function createChatHandler({store,corpus,profile,styleWorker,model,genera
         memory.items=selectMemories(memory.items,turn.message.content,runtimeConfig.memory.top_k);memory.saved_ids=saved;
         const blocked=new Set(memory.blocked_ids);
         const visibleHistory=history.filter((m,i)=>i===history.length-1||!blocked.has(m.id));
-        const retrieval=retrieve(corpus,visibleHistory.at(-1).content,visibleHistory.slice(0,-1),turn.conversation.use_materials);
+        const retrieval=retrieveForRuntime(corpus,visibleHistory.at(-1).content,visibleHistory.slice(0,-1),turn.conversation.use_materials);
         const reference=await styleWorker.search(visibleHistory,controller.signal);
-        retrieval.style={version:FRIEND_VERSION,status:'ready',...reference};
+        retrieval.style={version:friendVersion,status:'ready',...reference};
         retrieval.web=await search(visibleHistory,turn.conversation.allow_web,controller.signal);
         controller.signal.throwIfAborted();
-        const context=assembleContext({corpus,retrieval,history,reference,profile,memory});
-        send('context',{request_id:id,conversation_id:body.conversation_id,model,prompt_version:PROMPT_VERSION,style_version:'editorial-style-v2',friend_version:FRIEND_VERSION,assembler_version:ASSEMBLER_VERSION,retrieval,memory:{enabled:memory.enabled,selected_ids:memory.items.map(r=>r.id),saved_ids:saved}});
+        const context=assembleForRuntime({corpus,retrieval,history,reference,profile,memory});
+        send('context',{request_id:id,conversation_id:body.conversation_id,model,prompt_version:promptVersion,style_version:styleVersion,friend_version:friendVersion,assembler_version:context.version,retrieval,memory:{enabled:memory.enabled,selected_ids:memory.items.map(r=>r.id),saved_ids:saved}});
         const result=await generate({messages:context.messages,signal:controller.signal,onDelta:text=>send('delta',{text})});
         controller.signal.throwIfAborted();
-        const stats={...result.stats,request_id:id,conversation_id:body.conversation_id,prompt_version:PROMPT_VERSION,style_version:'editorial-style-v2',friend_version:FRIEND_VERSION,assembler_version:ASSEMBLER_VERSION,memory_version:MEMORY_VERSION,runtime_config_version:runtimeConfig.version,memory_ids:memory.items.map(r=>r.id),archive_source_ids:memory.archive.map(r=>r.id),web_status:retrieval.web.status,total_ms:Date.now()-started,...checkCitations(result.text,retrieval.paragraphs,retrieval.web.sources)};
+        const stats={...result.stats,request_id:id,conversation_id:body.conversation_id,prompt_version:promptVersion,style_version:styleVersion,friend_version:friendVersion,assembler_version:context.version,memory_version:MEMORY_VERSION,runtime_config_version:runtimeConfig.version,memory_ids:memory.items.map(r=>r.id),archive_source_ids:memory.archive.map(r=>r.id),web_status:retrieval.web.status,total_ms:Date.now()-started,...checkCitations(result.text,retrieval.paragraphs,retrieval.web.sources)};
         const assistant=await store.complete(user,id,result.text,{stats,retrieval});
         completed=true;send('done',{...stats,assistant_message_id:assistant.id,saved:true});res.end();
       }catch(error){

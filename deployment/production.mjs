@@ -15,7 +15,7 @@ try{state=JSON.parse(await readFile(stateFile,'utf8'));validateShareState(state)
 const persist=async value=>{await writeFile(stateFile+'.tmp',JSON.stringify(value),{mode:0o600});await rename(stateFile+'.tmp',stateFile);};await persist(state);
 await writeFile(path.join(directory,'production-invite.json'),JSON.stringify({url:origin+'/invite/'+state.invite,expires_at:new Date(state.inviteExpires).toISOString(),limits},null,2),{mode:0o600});
 let stopping=false,gateway,watchdog,bad=0,checking=false;
-const child=spawn(process.execPath,['mvp/server.mjs'],{cwd:root,stdio:'inherit',windowsHide:true,env:{...process.env,PHONE_HOST:'',MVP_PORT:'4174'}});
+const child=spawn(process.execPath,['mvp/server.mjs','--private'],{cwd:root,stdio:'inherit',windowsHide:true,env:{...process.env,PHONE_HOST:'',MVP_PORT:'4174'}});
 async function stop(code){
   if(stopping)return;stopping=true;clearInterval(watchdog);gateway?.close();child.kill('SIGTERM');
   const deadline=setTimeout(()=>{child.kill('SIGKILL');process.exit(code);},40000);deadline.unref();

@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url))),command=process.argv[2]||'audit';
 if(!['stage','audit'].includes(command))throw new Error('Use stage or audit');
 const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true,maxBuffer:20*1024*1024});
-const roots=['mvp','frontend','scripts','tests','prototype','portfolio','hosting','docs','deployment'];
+const roots=['mvp','frontend','scripts','tests','prototype','portfolio','hosting','docs','deployment','examples','.github'];
 const skipped=new Set(['.git','node_modules','dist','__pycache__']);
 const extensions=new Set(['.mjs','.js','.cjs','.ts','.tsx','.py','.ps1','.html','.css','.json','.sql','.md','.yaml','.yml','.svg','.sh','.txt','.drawio']);
 const selected=[];
@@ -18,7 +18,7 @@ async function walk(relative){
   }
 }
 for(const directory of roots)await walk(directory);
-for(const file of ['README.md','CHANGELOG.md','TODO.md','VERSION','.gitignore','.gitattributes','.dockerignore','.env.example','package.json','package-lock.json','资料怎么查看.md','data/README.md','runtime/README.md','evals/README.md'])selected.push(file);
+for(const file of ['README.md','CHANGELOG.md','TODO.md','VERSION','LICENSE','THIRD_PARTY_NOTICES.md','CONTRIBUTING.md','SECURITY.md','.gitignore','.gitattributes','.dockerignore','.env.example','package.json','package-lock.json','资料怎么查看.md','data/README.md','runtime/README.md','evals/README.md'])selected.push(file);
 await walk('evals/templates');
 const ignoredResult=spawnSync('git',['check-ignore','--stdin','-z'],{cwd:root,input:Buffer.from(selected.join('\0')+'\0'),windowsHide:true,maxBuffer:10*1024*1024});
 if(![0,1].includes(ignoredResult.status))throw new Error('git check-ignore failed');

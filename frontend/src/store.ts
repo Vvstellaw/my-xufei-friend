@@ -9,6 +9,7 @@ interface State {
   chat:ChatState;busy:boolean;actionBusy:boolean;status:string;draft:string;
   memories:Memories&{phase:Phase;error:string};highlight:string|null;phoneAvailable:boolean;phoneClient:boolean;guestClient:boolean;
   auth:AuthInfo;canAuthenticate:boolean;
+  mode?:string;modeNotice?:string;
 }
 const emptyChat=():ChatState=>({phase:'loading',messages:[],olderCursor:null,error:'',remoteGeneration:null});
 const key='friend-server-ui-v1'+(qa?'-qa':'');
@@ -76,10 +77,10 @@ export class FriendStore {
     const sequence=++this.bootstrapId;
     this.patch({phase:'loading',error:''});
     try{
-      await api('/api/health');const result=await api<{conversations:Conversation[];phone_available?:boolean;phone_client?:boolean;guest_client?:boolean;auth?:AuthInfo;can_authenticate?:boolean}>('/api/bootstrap');
+      await api('/api/health');const result=await api<{conversations:Conversation[];mode?:string;notice?:string;phone_available?:boolean;phone_client?:boolean;guest_client?:boolean;auth?:AuthInfo;can_authenticate?:boolean}>('/api/bootstrap');
       if(sequence!==this.bootstrapId)return;
       const auth=result.auth||{kind:'guest' as const,user_id:'legacy'},nextKey=result.auth?key+':'+auth.user_id:key;
-      this.patch({auth,canAuthenticate:result.can_authenticate??this.state.canAuthenticate});
+      this.patch({auth,canAuthenticate:result.can_authenticate??this.state.canAuthenticate,mode:result.mode,modeNotice:result.notice});
       if(nextKey!==this.storageKey){this.identityEpoch++;this.loadId++;this.cache.clear();this.storageKey=nextKey;this.prefs=transfer?.userId===auth.user_id?transfer.prefs:readPrefs(nextKey);this.patch({conversations:[],activeId:null,chat:emptyChat(),draft:'',memories:{phase:'loading',error:'',enabled:true,items:[]}});}
       if(!Array.isArray(result.conversations))throw new Error('聊天列表未能读取，请重试。');
       let conversations=result.conversations;

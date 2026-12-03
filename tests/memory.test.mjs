@@ -5,8 +5,8 @@ import {randomUUID} from 'node:crypto';
 import {openChatStore} from '../mvp/storage/chat-store.mjs';
 import {explicitMemory,selectMemories} from '../mvp/memory-service.mjs';
 import {assembleContext} from '../mvp/context-assembler.mjs';
-import {loadCorpus,retrieve} from '../mvp/retrieval.mjs';
-import {loadFriendProfile} from '../mvp/friend-profile.mjs';
+import {retrieve} from '../mvp/retrieval.mjs';
+import {openRuntime} from '../mvp/open-runtime.mjs';
 
 test('source-backed memory: cross-conversation, edit conflict, pause, tombstones and context exclusion',async()=>{
   const root=path.resolve('.'),directory=path.join(root,'tmp/memory-test-'+randomUUID(),'db');
@@ -29,7 +29,7 @@ test('source-backed memory: cross-conversation, edit conflict, pause, tombstones
     const context=await store.memory.context(user,conv.id,next.history);
     assert(context.blocked_ids.includes(turn.message.id));assert(context.blocked_ids.includes(assistant.id));
     assert.equal(context.items[0].content,'我现在更喜欢白开水。');
-    const corpus=await loadCorpus(root),profile=await loadFriendProfile(root);
+    const {corpus,profile}=await openRuntime(root);
     const packet=assembleContext({corpus,profile,retrieval:retrieve(corpus,'',[],false),history:next.history,reference:{style_anchors:[],style_references:[],fact_references:[]},memory:context});
     assert(!JSON.stringify(packet.messages).includes('喜欢热茶'));assert(JSON.stringify(packet.messages).includes('喜欢白开水'));
     assert.equal(packet.messages.at(-1).content,'继续聊');

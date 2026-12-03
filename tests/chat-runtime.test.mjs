@@ -3,15 +3,14 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
-import {loadCorpus} from '../mvp/retrieval.mjs';
-import {loadFriendProfile} from '../mvp/friend-profile.mjs';
+import {openRuntime} from '../mvp/open-runtime.mjs';
 import {openChatStore} from '../mvp/storage/chat-store.mjs';
 import {createChatHandler} from '../mvp/chat-handler.mjs';
 
 test('HTTP chat runtime: durable authoritative history, replay, cancellation and visible persistence error',async()=>{
   const root=path.resolve('.'),store=await openChatStore({directory:path.join(root,'tmp/runtime-test-'+randomUUID(), 'db')});
   const user=await store.identity('d'.repeat(64)),other=await store.identity('e'.repeat(64));
-  const corpus=await loadCorpus(root),profile=await loadFriendProfile(root);
+  const {corpus,profile}=await openRuntime(root);
   let modelCalls=0,mode='success',seen=[];
   const runtime=createChatHandler({store,corpus,profile,model:'test-provider',
     styleWorker:{search:async()=>({style_anchors:[],style_references:[],fact_references:[]})},

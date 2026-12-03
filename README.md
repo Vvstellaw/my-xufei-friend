@@ -1,152 +1,118 @@
 # 我的一个许飞朋友
 
-一个参考公开表达资料构建的中文 AI 朋友工程：文字聊天、文学表达、明确保存的用户记忆，以及独立的资料检索与对话运行层。
+[![Checks](https://github.com/Vvstellaw/my-xufei-friend/actions/workflows/ci.yml/badge.svg)](https://github.com/Vvstellaw/my-xufei-friend/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**当前版本：`v0.5.0-alpha.1` · 2026-11-22 · 部署准备Alpha。** 账号、数据管理与单机云部署包已实现；用户尚无服务器，Linux容器及公网最终验收未完成，当前不能声称已上线。AI回复不代表许飞本人。
+一个中文AI朋友的开源产品工程：React手机聊天界面、流式对话、可靠保存、显式长期记忆、账号及数据管理。
 
-## 当前特性
+**v0.6.0 · 2026-12-03 · 开源展示版。** 项目从公网推广计划调整为个人开源学习与作品展示，不提供公共聊天服务。默认可本地离线运行，无需API密钥、Python、人物资料或云服务器。项目不是许飞本人或官方服务，开源示例均为原创虚构内容。
 
-| 模块 | 已实现 | 当前边界 |
-| --- | --- | --- |
-| 聊天界面 | React + TypeScript三页：聊天、记忆、设置；历史、草稿、分页、流式、停止、重试和来源查看 | 完整手机交互仍待验收 |
-| 对话runtime | Node编排、模型适配、统一上下文组装、失败处理和保存完成事件 | 真实生成调用DeepSeek API |
-| 聊天存储 | PGlite本地PostgreSQL引擎；会话、消息、生成状态、归属校验、幂等与备份 | 不是已托管的服务端PostgreSQL |
-| 用户记忆 | 显式保存、来源、更正、删除、暂停、跨会话调用 | 不进行推测式自动记忆提取 |
-| 资料与表达 | 原本地资料pipeline、55片段索引、BGE/TFIDF/RRF风格检索；文章事实及按需公开搜索 | 私有资料与模型缓存不随仓库上传 |
-| 身份 | 用户名/密码、游客接续、跨设备恢复、改密、一次性恢复码找回、密码确认注销 | 无手机/邮箱验证；30天登录会话；密码与恢复码均丢失时不能仅凭自称找回 |
-| 分享入口 | 实验性HTTPS网关、保活、重连、域名轮换识别；固定Sites入口源码及私有部署 | **朋友侧出现过no tunnel；固定入口开放授权和网络连通未解决** |
-| 工具 | 当前身份完整导出、离线全空间审阅、自动备份与新目录恢复、数据pipeline及评测 | 11月17日下午记录在已查三个库中仍未找到，不能凭导出恢复未落盘消息 |
-| 云部署 | Linux Docker/Compose、Caddy固定HTTPS、私有挂载、健康检查与故障重启、部署包及文件哈希清单 | 尚无Docker/服务器，未构建容器或通过公网验收；默认20人邀请内测 |
+## 快速运行
 
-角色表达配置单独冻结为`friend-v2-frozen-20261116`，不与应用版本混淆。现阶段不继续扩大人物资料或调参。
+需要Node.js **24.22.1或更新的24.x**及npm。
 
-## 版本更新记录
-
-| 版本 | 日期 | 主要内容 | 状态与commit对应 |
-| --- | --- | --- | --- |
-| [v0.5.0-alpha.1](https://github.com/Vvstellaw/my-xufei-friend/tree/v0.5.0-alpha.1) | 2026-11-22 | 恢复码、注销、全量导出、自动备份、全库补查、Linux部署包及购买建议 | 部署准备Alpha；精确commit由同名tag绑定 |
-| [v0.4.0-alpha.1](https://github.com/Vvstellaw/my-xufei-friend/tree/v0.4.0-alpha.1) | 2026-11-18 | 简单账号、游客接续、跨账号隔离、跨设备登录、改密；PRD与上线检查 | Alpha；精确源码commit由同名tag绑定 |
-| [v0.3.0-alpha.1](https://github.com/Vvstellaw/my-xufei-friend/tree/v0.3.0-alpha.1) | 2026-11-17 | 首次GitHub完整代码快照；React三页、对话持久化、显式记忆、上下文组装、检索与实验性分享入口 | Alpha；源码commit [41a65ed](https://github.com/Vvstellaw/my-xufei-friend/commit/41a65ed67b124f3a2e42256ff543d316a3daae7b) |
-
-完整变更、历史本地研发记录和限制见[CHANGELOG](CHANGELOG.md)；本次特性、检查与上传范围见[版本快照说明](docs/releases/v0.3.0-alpha.1.md)。此前本地package版本`0.2.0`不是已发布的GitHub版本，本仓库没有补造历史commit或tag。
-
-首版源码快照commit：`41a65ed67b124f3a2e42256ff543d316a3daae7b`。已有tag保持不变；本轮使用独立的`v0.5.0-alpha.1` tag。
-
-查看精确commit：
-
-```powershell
-git rev-parse 'v0.5.0-alpha.1^{commit}'
-git show --stat v0.5.0-alpha.1
+```sh
+git clone https://github.com/Vvstellaw/my-xufei-friend.git
+cd my-xufei-friend
+npm ci --ignore-scripts
+npm run build
+npm start
 ```
 
-## 技术链路
+打开 **http://127.0.0.1:4177/**。页面顶部和回复标明“离线演示”。固定回复用于体验流式、保存、记忆和账号流程，不代表大模型效果。默认不调用外部模型或搜索；首次安装依赖仍需联网。
 
-![许飞式朋友 AI 聊天产品技术架构：离线数据建设、在线对话与检索、生成与返回](docs/images/architecture-mvp-rag.png)
+1. 发送“今天有点累”，观察流式回复，刷新后查看保存记录。
+2. 发送“记住：我喜欢热茶。”，到记忆页回查、更正、暂停或删除。
+3. 在设置页注册并带入游客记录，退出后重新登录。
+4. 导出全部记录、生成离线恢复码，或用密码和用户名确认注销。
 
-上图为整体设计示意。当前后端使用Node.js，GitHub归档代码与说明，人物原件和私有数据保存在本地；实际实现与待办见[架构说明](docs/ARCHITECTURE.md)。
+演示数据库位于`runtime/private/demo-chat-db/`，与历史实验库分开。聊天与记忆按服务端user_id归属，草稿按用户空间存放在浏览器。账号密码策略为MVP实验版，只要求非空。
+
+## 可选：自己的DeepSeek API
+
+复制`.env.example`为`.env.local`，填写自己的`DEEPSEEK_API_KEY`，端口保留4177；停止离线服务后运行：
+
+```sh
+npm run start:api
+```
+
+API模式会将必要的当前消息、历史、记忆和原创示例参考发往DeepSeek，产生供应商计费；默认不调用公开搜索。密钥只放服务端，不能提交Git。此模式使用原创示例，数据库为`runtime/private/api-chat-db/`，不自动载入原人物资料或聊天。模型通过`DEEPSEEK_MODEL`配置，可用性与价格以[官方文档](https://api-docs.deepseek.com/quick_start/pricing/)为准。
+
+## 已实现与边界
+
+| 模块 | 能力 | 边界 |
+| --- | --- | --- |
+| 界面 | React/TypeScript/Vite；聊天、记忆、设置；流式、停止、重试、分页、草稿、来源 | 手机尺寸可体验，未承诺所有真机兼容 |
+| runtime | 服务端权威历史、幂等、上下文组装、取消/失败、完整落盘后完成事件 | 离线示例与真实API明确分开 |
+| 存储 | PGlite本地PostgreSQL引擎；用户、会话、消息、生成、记忆 | 单实例文件数据库，非托管PostgreSQL |
+| 记忆 | 显式保存、来源、更正、删除、暂停、跨会话选择 | 无推测式自动提取或模型摘要 |
+| 账号 | 注册/登录、游客接续、退出、改密、一次性恢复码、注销 | 简化密码策略，无手机/邮箱验证 |
+| 数据 | 当前身份完整导出、离线全库审阅、自动备份、新目录恢复 | 备份副本不因注销立即清除 |
+| 检索实验 | 原BGE/TFIDF/RRF与55片段索引设计 | 原件、OCR、向量、模型不公开；默认使用原创关键词示例 |
+| 部署资料 | 旧网关、隧道、Sites Worker及Linux配置 | 历史研发记录；未完成正式托管验收 |
+
+ASR、稳定公网运营、生产安全审计及商业化不在本次开源交付范围。`package.json`的`private: true`用于防止误发npm包，与GitHub可见性无关。
+
+## 架构
+
+![项目技术架构](docs/images/architecture-mvp-rag.png)
+
+上图为历史MVP→RAG设计示意。实际后端为Node.js；开源模式复用对话、账号、记忆和存储，替换人物材料、检索和生成适配器。
 
 ```mermaid
 flowchart LR
-  A[React聊天页面] --> B[Node对话runtime]
-  B --> C[用户空间与聊天存储]
-  B --> D[显式记忆与历史选择]
-  B --> E[资料检索与事实核对]
-  D --> F[上下文组装]
-  E --> F
-  F --> G[DeepSeek适配器]
-  G --> H[流式回复与完整保存]
+  UI[React聊天 / 记忆 / 设置] --> Runtime[Node对话runtime]
+  Runtime --> DB[PGlite用户与历史]
+  Runtime --> Memory[显式记忆与归属]
+  Runtime --> Context[上下文组装]
+  Examples[原创示例参考] --> Context
+  Memory --> Context
+  Context --> Provider[离线固定示例 / 可选DeepSeek]
+  Provider --> Saved[完整保存后返回SSE完成事件]
 ```
 
-人物资料、用户聊天和评测记录分开管理。用户聊天不会自动进入人物RAG资料库。
+runtime是每轮消息实际执行的过程：校验身份→保存消息→读取历史和记忆→组合上下文→调用生成适配器→保存完整回复→返回完成事件。各模块有独立边界，便于替换。
 
-## 目录
+## 开发与检查
 
-| 目录 | 内容 |
+```sh
+npm run build
+npm test
+```
+
+默认测试使用原创示例和独立测试库，不需要Python、私有资料或真实模型调用。CI在Windows/Linux构建并运行同一套测试；临时数据位于已忽略的`tmp/`。
+
+开发前端可同时运行`npm start`与`npm run dev`，Vite代理指向4177。生产构建页面由Node同源提供。
+
+## 原私有实验
+
+`npm run start:private`保留原人物资料实验，通常使用4174和`runtime/private/chat-db/`，依赖本机材料、向量、Python、模型与密钥；不会在`npm start`时启动。原表达配置`friend-v2-frozen-20261116`保持冻结。`test:profile`与`test:knowledge`需要原材料，不属于默认开源CI。
+
+## 目录与文档
+
+| 位置 | 内容 |
 | --- | --- |
-| `frontend/` | React、TypeScript、Vite真实前端 |
-| `mvp/` | runtime、模型适配、上下文、存储、记忆、检索、配对与分享网关 |
-| `scripts/` | pipeline、导出、备份、验证与分享工具 |
-| `tests/` | 存储、运行层、记忆、前端状态、流式、配对和分享检查 |
-| `hosting/friend-entry/` | 独立Sites Worker固定入口源码；根仓库内作为普通源码保存 |
-| `prototype/` | 使用模拟数据的可点击原型 |
-| `portfolio/` | 项目作品集的模板、内容及构建代码；生成HTML不上传 |
-| `docs/` | PRD、设计、架构、工程笔记及版本记录 |
-| `data/` | 仓库仅保留目录说明，人物原件和索引仍在本地 |
-| `runtime/` | 仓库保留说明；真实数据库、身份凭据和导出不上传 |
+| `frontend/`、`mvp/` | 界面、runtime、账号、存储及适配器 |
+| `examples/` | 可公开复现的原创虚构示例 |
+| `tests/`、`.github/workflows/` | 离线验证与CI |
+| `scripts/`、`docs/` | 维护工具、PRD、架构、研发与版本记录 |
+| `prototype/`、`portfolio/` | 历史原型及作品集构建源码 |
+| `deployment/`、`hosting/` | 历史部署准备与固定入口源码 |
+| `data/`、`runtime/` | 仓库仅保留说明，私有资料与业务数据不上传 |
 
-## 本地运行
+[项目收尾](docs/开源收尾.md) · [PRD](docs/许飞朋友_PRD_v0.1.md) · [架构](docs/ARCHITECTURE.md) · [参与开发](CONTRIBUTING.md) · [安全说明](SECURITY.md)
 
-需要Node.js **24.22.1或以上**。这是代码快照，不包含人物资料、向量索引、Python依赖、模型权重或私有验收输入。完整检索后端启动前，需在本地恢复原资料目录、`tmp/pipeline-runtime/`及模型缓存；冻结文件要求见`mvp/friend-profile.json`和[脚本说明](scripts/README.md)。缺少这些资料时，不应声称完整链路可直接运行。
+## 版本记录
 
-安装依赖、构建前端：
+| 版本 | 日期 | 内容 |
+| --- | --- | --- |
+| [v0.6.0](https://github.com/Vvstellaw/my-xufei-friend/releases/tag/v0.6.0) | 2026-12-03 | 开源展示、MIT、可运行离线示例、可选API、可复现测试与CI |
+| v0.5.0-alpha.1 | 2026-11-22 | 恢复码、注销、完整导出、自动备份与部署准备 |
+| v0.4.0-alpha.1 | 2026-11-18 | 简单账号、游客接续与隔离 |
+| v0.3.0-alpha.1 | 2026-11-17 | 首次GitHub工程快照 |
 
-```powershell
-npm ci --ignore-scripts
-npm run build
-```
+完整变更见[CHANGELOG](CHANGELOG.md)。旧tag保持不变；精确commit运行`git rev-parse 'v0.6.0^{commit}'`查看。
 
-配置本地`.env.local`，只从[.env.example](.env.example)复制变量名并填写自己的密钥。真实密钥不能提交。
+## License
 
-准备资料和Python运行库后启动：
-
-```powershell
-node mvp/server.mjs
-```
-
-默认电脑入口为`http://127.0.0.1:4174/`，旧诊断页为`/lab/`。业务数据库默认位于`runtime/private/chat-db/`，只允许一个后端打开；不要在运行中移动数据库内部文件。构建资源改变后需要重启后端刷新静态白名单。
-
-进入**设置 → 注册账号/登录已有账号**即可测试。密码只要求填写，不设长度或复杂度策略。注册默认把当前游客已保存的聊天与记忆转入账号；登录已有账号默认不合并，需主动勾选。退出后进入新的游客空间，改密会使其他设备旧会话失效。账号在同一后端及稳定入口下跨设备恢复，不会自动找到旧匿名浏览器或其他临时域名的记录。
-
-账号操作支持电脑localhost及可信HTTPS代理入口；旧Wi-Fi HTTP配对仅用于游客。登录后可生成离线恢复码，忘记密码时一次性重设；改密或使用恢复码都会废止旧恢复码。注销需密码及用户名确认，删除在线库中的当前账号数据，备份副本处理见[数据说明](frontend/public/privacy.html)。密码、会话与恢复码只存哈希，均不上传GitHub。
-
-待应用003/004迁移前会自动备份。服务启动及每6小时生成自动备份，保留7天；升级前/人工备份单独管理。`node scripts/restore_chat.mjs <backup.tar> <新空目录>`用于不覆盖原库的恢复。服务器上仍需异机副本。
-
-## 准备云部署
-
-用户当前没有服务器，本轮只准备包与购买建议，不自动开通付费服务。执行`npm run deploy:prepare`，生成私有目录`runtime/private/deployment/`中的目录和tar.gz；含源码、冻结运行资料、离线模型与SHA-256清单，不含密钥、账号、旧聊天库或Windows Python依赖。包内`deployment/README.md`描述Linux构建、配置、旧库迁移、回滚与最后验收。
-
-建议先按月购买Linux x86_64的2核4GB轻量实例和自己的域名；详见[购买建议](docs/服务器购买建议.md)和[部署说明](deployment/README.md)。本机没有Docker，不能把脚本语法检查当作Linux镜像构建通过。新方案直接使用自己的域名和服务器，不继续依赖临时SSH隧道；已有Sites入口仍保持私有。
-
-只看模拟原型，无需API密钥：
-
-```powershell
-node prototype/server.mjs
-```
-
-作品集源码在`portfolio/`；`node portfolio/build.mjs`需要本地原始文档和验收材料，仓库未附带完整原件。旧本地运行细节保留在[历史说明](docs/本地运行与历史说明.md)，当前状态以本README和TODO为准。
-
-## 检查
-
-无需真实模型调用的独立检查：
-
-```powershell
-npm run build
-npm run test:accounts
-node --test tests/storage.test.mjs tests/frontend-store.test.mjs tests/frontend-stream.test.mjs tests/phone-access.test.mjs tests/share-gateway.test.mjs
-node --test hosting/friend-entry/tests/entry.test.mjs
-```
-
-存储等检查使用`tmp/`中的独立测试数据库。记忆、完整runtime、冻结配置及资料检索检查还需要原本地资料：
-
-```powershell
-node --test tests/memory.test.mjs tests/chat-runtime.test.mjs
-node mvp/friend-profile-check.mjs
-node mvp/knowledge-check.mjs
-```
-
-`node mvp/smoke.mjs`需要后端已启动；加`--live`才进行真实模型调用。`scripts/check_friend_share.mjs`也会调用一次真实模型并创建测试访客；请先阅读脚本说明及当前分享状态。
-
-## 当前不能直接推广的原因
-
-1. 临时隧道会超时或轮换域名，朋友已经遇到无法访问。固定入口仍仅本人可访问，完整公开链路尚未验证成功；账号Cookie也需要稳定域名。
-2. 全空间导出与三个已知库补查已完成，但11月17日下午记录仍未找到；不声称恢复了这批消息。
-3. 恢复码、注销和数据说明已提供；公开运营的联系渠道、异机备份及真实手机完整流程仍须落实。
-4. 后端尚未常驻托管，Linux构建/固定域名/证书/外网端到端待服务器后执行。ASR未交付，首发建议明确为纯文字邀请内测。
-
-下一步是购买并配置服务器及域名，然后部署与最终验收；详见[上线前检查](docs/上线前检查.md)、[实施清单](TODO.md)和[实际架构](docs/ARCHITECTURE.md)。
-
-## 上传与数据边界
-
-此仓库用于保存代码版本，不替代本机完整备份。`.gitignore`排除了`.env`及密钥、`runtime/private/`、数据库和备份、访客身份和邀请、对话导出、用户评分原件、人物材料、模型缓存、依赖和生成产物。第三方内容没有因代码上传而自动获准公开发布。
-
-原始数据保留在原本地目录；无需为本次上传搬动、删除或重新清洗。推广准备与下午数据核查继续跟进。
+原创代码和原创示例采用[MIT](LICENSE)。人物姓名、肖像、歌词、文章、截图、第三方标识及依赖保留各自权利，代码开源不扩大其授权，见[第三方说明](THIRD_PARTY_NOTICES.md)。项目不包含用户聊天、账号、密钥、恢复码、原评分或私有模型缓存。

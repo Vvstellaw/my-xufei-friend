@@ -15,39 +15,45 @@ import {runtimeConfig} from './runtime-config.mjs';
 import {ASSEMBLER_VERSION} from './context-assembler.mjs';
 import {MEMORY_VERSION} from './memory-service.mjs';
 import {createPhoneAccess} from './phone-access.mjs';
+import {openRuntime} from './open-runtime.mjs';
 import os from 'node:os';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const root=path.dirname(here);
-try{process.loadEnvFile(path.join(root,'.env.local'));}catch(error){if(error.code!=='ENOENT')throw error;}
+const appMode=process.argv.includes('--private')?'private':process.argv.includes('--api')?'api':process.env.FRIEND_MODE||'demo';
+if(!['demo','api','private'].includes(appMode))throw new Error('FRIEND_MODE需为demo/api/private');
+if(appMode!=='demo')try{process.loadEnvFile(path.join(root,'.env.local'));}catch(error){if(error.code!=='ENOENT')throw error;}
 const apiKey=process.env.DEEPSEEK_API_KEY;
-const model=process.env.DEEPSEEK_MODEL||'deepseek-flash';
-const port=Number(process.env.MVP_PORT||4174);
+let model=process.env.DEEPSEEK_MODEL||'deepseek-flash';
+const port=Number(process.env.MVP_PORT||(appMode==='private'?4174:4177));
 let phoneHost=process.env.PHONE_HOST||'';
 const phonePort=Number(process.env.PHONE_PORT||4176);
 if(phoneHost&&(!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(phoneHost)||!Object.values(os.networkInterfaces()).flat().some(address=>address?.family==='IPv4'&&address.address===phoneHost))){console.warn('手机入口已暂停：请将PHONE_HOST更新为当前Wi-Fi地址。本机入口继续运行。');phoneHost='';}
 if(!Number.isInteger(phonePort)||phonePort<1024||phonePort>65535||phonePort===port)throw new Error('PHONE_PORT无效');
 const phoneAccess=createPhoneAccess({host:phoneHost,port:phonePort});
-if(!apiKey)throw new Error('请在 .env.local 配置 DEEPSEEK_API_KEY');
+if(appMode==='private'&&!apiKey)throw new Error('请在 .env.local 配置 DEEPSEEK_API_KEY');
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('MVP_PORT 无效');
-const corpus=await loadCorpus(root);
-const profile=await loadFriendProfile(root);
-const styleWorker=await startStyleWorker(root);
-const activeStyleVersion='editorial-style-v2';
+const runtime=appMode==='private'?null:await openRuntime(root,{mode:appMode,apiKey,model});
+const corpus=runtime?.corpus||await loadCorpus(root);
+const profile=runtime?.profile||await loadFriendProfile(root);
+const styleWorker=runtime?.styleWorker||await startStyleWorker(root);
+model=runtime?.model||model;
+const activeStyleVersion=runtime?.styleVersion||'editorial-style-v2';
+const backups=path.join(root,'runtime/backups',...(appMode==='private'?[]:[appMode]));
 let store;
-try{store=await openChatStore({directory:process.env.FRIEND_DB_DIR||path.join(root,'runtime/private/chat-db'),beforeMigration:async(db,version)=>{
-  const backups=path.join(root,'runtime/backups');await mkdir(backups,{recursive:true});
+try{store=await openChatStore({directory:process.env.FRIEND_DB_DIR||path.join(root,'runtime/private',appMode==='private'?'chat-db':appMode+'-chat-db'),beforeMigration:async(db,version)=>{
+  await mkdir(backups,{recursive:true});
   await writeFile(path.join(backups,'pre-migration-'+version+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.tar'),Buffer.from(await (await db.dumpDataDir('none')).arrayBuffer()));
 }});}
 catch(error){styleWorker.close();throw error;}
-const chatRuntime=createChatHandler({store,corpus,profile,styleWorker,model,generate:deepSeekProvider({apiKey,model,profile}),
-  search:(history,enabled,signal)=>searchPublicWeb(searchPlan(history.at(-1).content,history.slice(0,-1),enabled),{apiKey,signal})});
+const chatRuntime=createChatHandler({store,corpus,profile,styleWorker,model,styleVersion:activeStyleVersion,generate:runtime?.generate||deepSeekProvider({apiKey,model,profile}),
+  search:runtime?.search||((history,enabled,signal)=>searchPublicWeb(searchPlan(history.at(-1).content,history.slice(0,-1),enabled),{apiKey,signal})),...(runtime?{retrieve:runtime.retrieve,assemble:runtime.assemble}:{})});
 const accountHttp=accountController(store);
-const maintenance=startMaintenance({store,directory:path.join(root,'runtime/backups'),onError:()=>console.error('自动备份失败，请检查磁盘与备份目录。')});
+const maintenance=startMaintenance({store,directory:backups,onError:()=>console.error('自动备份失败，请检查磁盘与备份目录。')});
 try{await maintenance.backup();}catch(error){await maintenance.close();styleWorker.close();await store.close();throw error;}
-const articlePath=path.join(path.dirname(corpus.metadataPath),'阅读.html');
+const articlePath=runtime?.materialPaths.article||path.join(path.dirname(corpus.metadataPath),'阅读.html');
 const cataloguePath=path.join(root,'data/02_整理工作区/资料目录.html');
-const rawPath=registeredMaterialPath(corpus.metadata.raw_path);
+const rawPath=runtime?null:registeredMaterialPath(corpus.metadata.raw_path);
 const frontendPath=path.join(root,'frontend/dist');
 const frontendAssets=await readdir(path.join(frontendPath,'assets'),{withFileTypes:true}).catch(()=>{throw new Error('请先运行 npm run build 构建手机页面');});
 const allowedHosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`]);
@@ -58,7 +64,7 @@ const staticFiles=new Map([
   ['/app.js',[path.join(here,'app.js'),'text/javascript; charset=utf-8']],
   ['/style.css',[path.join(here,'style.css'),'text/css; charset=utf-8']],
   ['/materials/article',[articlePath,'text/html; charset=utf-8']],
-  ['/materials/original.jpg',[rawPath,'image/jpeg']],
+  ...(!runtime?[['/materials/original.jpg',[rawPath,'image/jpeg']]]:[]),
 ]);
 for(const asset of frontendAssets){
   if(asset.isFile()&&/^[a-zA-Z0-9_-]+\.(js|css)$/.test(asset.name))staticFiles.set('/assets/'+asset.name,[path.join(frontendPath,'assets',asset.name),asset.name.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8']);
@@ -100,12 +106,12 @@ const handleRequest=async(req,res)=>{
     if(req.headers.origin&&!new Set([...hosts].map(host=>'http://'+host)).has(req.headers.origin))return json(res,403,{error:'请求来源不允许'});
     const url=new URL(req.url,`http://127.0.0.1:${port}`);
     const access=phoneAccess.authorize(req,res,url);if(access.handled)return;
-    if(req.method==='GET'&&url.pathname==='/api/health')return json(res,styleWorker.available()?200:503,{status:styleWorker.available()?'ok':'degraded',model,provider:'DeepSeek official',prompt_version:PROMPT_VERSION,style_version:activeStyleVersion,friend_version:FRIEND_VERSION,assembler_version:ASSEMBLER_VERSION,memory_version:MEMORY_VERSION,runtime_config_version:runtimeConfig.version,style_retrieval:styleWorker.available()?'local_bge_rrf':'unavailable',public_search:'DeepSeek Search API; automatic when relevant',materials:{source_id:'SRC-0004',title:corpus.metadata.title,paragraphs:corpus.paragraphs.length,status:corpus.metadata.source_status_label},storage:store.kind,mode:'local_development'});
+    if(req.method==='GET'&&url.pathname==='/api/health')return json(res,styleWorker.available()?200:503,{status:styleWorker.available()?'ok':'degraded',model,provider:runtime?.provider||'DeepSeek official',prompt_version:runtime?'open-example-context-v1':PROMPT_VERSION,style_version:activeStyleVersion,friend_version:profile.manifest.version,assembler_version:runtime?'open-example-context-v1':ASSEMBLER_VERSION,memory_version:MEMORY_VERSION,runtime_config_version:runtimeConfig.version,style_retrieval:runtime?'example_keywords':styleWorker.available()?'local_bge_rrf':'unavailable',public_search:runtime?'disabled':'DeepSeek Search API; automatic when relevant',materials:{source_id:corpus.metadata.source_id,title:corpus.metadata.title,paragraphs:corpus.paragraphs.length,status:corpus.metadata.source_status_label},storage:store.kind,mode:appMode,notice:runtime?.notice||'私有资料实验模式'});
     if(url.pathname.startsWith('/api/')){
       const identity=await accountHttp.identify(req,res,access.user),user=identity.user;
       if(await accountHttp.handle(req,res,url,identity))return;
       if(req.method==='GET'&&url.pathname==='/api/data/export')return json(res,200,await store.data.exportUser(user));
-      if(req.method==='GET'&&url.pathname==='/api/bootstrap')return json(res,200,{identity:identity.account?'账号用户':onPhone?'手机内测配对':'游客试用',auth:identity.auth,can_authenticate:identity.canAuthenticate,phone_client:onPhone,phone_available:!identity.account&&!onPhone&&phoneAccess.available(),storage:store.kind,conversations:await store.listConversations(user)});
+      if(req.method==='GET'&&url.pathname==='/api/bootstrap')return json(res,200,{mode:appMode,notice:runtime?.notice||'',identity:identity.account?'账号用户':onPhone?'手机内测配对':'游客试用',auth:identity.auth,can_authenticate:identity.canAuthenticate,phone_client:onPhone,phone_available:!identity.account&&!onPhone&&phoneAccess.available(),storage:store.kind,conversations:await store.listConversations(user)});
       if(req.method==='POST'&&url.pathname==='/api/phone-link'){
         if(identity.account)return json(res,409,{error:'请在手机HTTPS入口登录同一账号，账号不使用游客临时配对'});
         if(onPhone)return json(res,403,{error:'请在电脑端生成手机链接'});
@@ -143,7 +149,7 @@ const handleRequest=async(req,res)=>{
     const file=staticFiles.get(url.pathname);
     if(!file)return json(res,404,{error:'页面不存在'});
     let content=await readFile(file[0]);
-    if(url.pathname==='/materials/article'){
+    if(url.pathname==='/materials/article'&&!runtime){
       // Rebase the registered offline reader's links onto this server's explicit routes.
       content=Buffer.from(rebaseReaderLinks(content.toString('utf8')));
     }
@@ -156,7 +162,7 @@ if(phoneServer){
   phoneServer.listen(phonePort,phoneHost,()=>{phoneAccess.setReady(true);console.log(`Phone preview ready: http://${phoneHost}:${phonePort} (pairing required)`);});
   phoneServer.on('error',error=>{phoneAccess.setReady(false);console.error('手机入口启动失败：'+error.code);});
 }
-server.listen(port,'127.0.0.1',()=>console.log(`Live chat ready: http://127.0.0.1:${port} | ${model} | SRC-0004 experiment`));
+server.listen(port,'127.0.0.1',()=>console.log(`Chat ready: http://127.0.0.1:${port} | ${appMode} | ${model}`));
 server.on('error',error=>{styleWorker.close();phoneAccess.setReady(false);phoneServer?.close();void store.close();console.error(error.code==='EADDRINUSE'?`端口 ${port} 已占用，请检查是否已启动或修改 MVP_PORT。`:'本地服务启动失败');process.exitCode=1;});
 let stopping=false;
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{
