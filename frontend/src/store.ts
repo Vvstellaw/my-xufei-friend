@@ -45,6 +45,7 @@ export class FriendStore {
   private persist(){try{localStorage.setItem(this.storageKey,JSON.stringify(this.prefs));}catch{this.notify('浏览器未能保存草稿，已保存的聊天不受影响。');}}
   notify=(notice:string)=>{clearTimeout(this.noticeTimer);this.patch({notice});this.noticeTimer=setTimeout(()=>this.patch({notice:''}),4500);};
   dismissError=()=>this.patch({error:''});
+  refreshModelMode=async()=>{const epoch=this.identityEpoch,result=await api<{mode:string;notice:string}>('/api/bootstrap');if(epoch===this.identityEpoch)this.patch({mode:result.mode,modeNotice:result.notice});};
   navigate=(page:Page)=>{this.patch({page});if(page==='memory'&&this.state.memories.phase==='error')void this.loadMemories();};
   setDraft=(draft:string)=>{if(!this.state.activeId)return;this.prefs.drafts[this.state.activeId]=draft;this.patch({draft});this.persist();};
   scrollPosition=(id:string)=>this.prefs.scrolls?.[id];
@@ -64,7 +65,7 @@ export class FriendStore {
     finally{this.patch({actionBusy:false});}
   };
   logout=async()=>{if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});try{await api('/api/auth/logout','POST',{});this.clearIdentityView();this.patch({auth:{kind:'guest',user_id:'initial'}});this.broadcastAuth();await this.bootstrap();this.notify('已退出，账号里的记录仍会保留。');}finally{this.patch({actionBusy:false});}};
-  changePassword=async(currentPassword:string,newPassword:string)=>{if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});try{await api('/api/auth/password','POST',{currentPassword,newPassword});this.broadcastAuth();this.notify('密码已修改，旧登录会话已失效。');}finally{this.patch({actionBusy:false});}};
+  changePassword=async(currentPassword:string,newPassword:string)=>{if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});try{await api('/api/auth/password','POST',{currentPassword,newPassword});this.broadcastAuth();await this.refreshModelMode();this.notify('密码已修改，旧登录会话和临时API设置已失效。');}finally{this.patch({actionBusy:false});}};
   deleteAccount=async(password:string,confirmation:string)=>{
     if(this.locked)throw new Error('请等待当前操作结束');this.patch({actionBusy:true});
     try{await api('/api/auth/delete','POST',{password,confirmation});localStorage.removeItem(this.storageKey);this.clearIdentityView();this.patch({auth:{kind:'guest',user_id:'initial'}});this.broadcastAuth();await this.bootstrap();this.notify('账号及在线记录已删除。');}finally{this.patch({actionBusy:false});}

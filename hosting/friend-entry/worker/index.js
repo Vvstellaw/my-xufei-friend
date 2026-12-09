@@ -38,7 +38,7 @@ export function createEntry({fetcher=fetch,now=Date.now,assets=ASSETS}={}){
       // Public frontend files contain no records or credentials. Personalized
       // requests and admission still use the existing authorization gateway.
       const allowed=p==='/'||p==='/privacy'||p==='/favicon.ico'||/^\/invite\/[a-f0-9]{64}$/.test(p)||p==='/materials/article'||p==='/materials/original.jpg'
-        ||/^\/api\/auth\/(me|register|login|logout|password|recovery-code|recover|delete)$/.test(p)||p==='/api/data/export'||p==='/api/health'||p==='/api/bootstrap'||p==='/api/conversations'||p==='/api/chat'||p==='/api/import-legacy'||p==='/api/memory-settings'
+        ||/^\/api\/auth\/(me|register|login|logout|password|recovery-code|recover|delete)$/.test(p)||p==='/api/model-config'||p==='/api/data/export'||p==='/api/health'||p==='/api/bootstrap'||p==='/api/conversations'||p==='/api/chat'||p==='/api/import-legacy'||p==='/api/memory-settings'
         ||/^\/api\/conversations\/[a-f0-9-]+\/messages$/.test(p)||/^\/api\/generations\/[a-f0-9-]+\/stop$/.test(p)||/^\/api\/memories(?:\/[a-f0-9-]+(?:\/source)?)?$/.test(p);
       if(!allowed)return json(404,{error:'页面不存在'});
       if(!env.ROUTES)return offline(api);

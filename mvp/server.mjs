@@ -16,6 +16,7 @@ import {ASSEMBLER_VERSION} from './context-assembler.mjs';
 import {MEMORY_VERSION} from './memory-service.mjs';
 import {createPhoneAccess} from './phone-access.mjs';
 import {openRuntime} from './open-runtime.mjs';
+import {modelConfigVault} from './model-config.mjs';
 import os from 'node:os';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,9 @@ const root=path.dirname(here);
 const appMode=process.argv.includes('--private')?'private':process.argv.includes('--api')?'api':process.env.FRIEND_MODE||'demo';
 if(!['demo','api','private'].includes(appMode))throw new Error('FRIEND_MODE需为demo/api/private');
 if(appMode!=='demo')try{process.loadEnvFile(path.join(root,'.env.local'));}catch(error){if(error.code!=='ENOENT')throw error;}
-const apiKey=process.env.DEEPSEEK_API_KEY;
+// No shared owner credential: each browser supplies its own temporary key.
+delete process.env.DEEPSEEK_API_KEY;
+const modelConfigs=modelConfigVault();
 let model=process.env.DEEPSEEK_MODEL||'deepseek-flash';
 const port=Number(process.env.MVP_PORT||(appMode==='private'?4174:4177));
 let phoneHost=process.env.PHONE_HOST||'';
@@ -31,9 +34,8 @@ const phonePort=Number(process.env.PHONE_PORT||4176);
 if(phoneHost&&(!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(phoneHost)||!Object.values(os.networkInterfaces()).flat().some(address=>address?.family==='IPv4'&&address.address===phoneHost))){console.warn('手机入口已暂停：请将PHONE_HOST更新为当前Wi-Fi地址。本机入口继续运行。');phoneHost='';}
 if(!Number.isInteger(phonePort)||phonePort<1024||phonePort>65535||phonePort===port)throw new Error('PHONE_PORT无效');
 const phoneAccess=createPhoneAccess({host:phoneHost,port:phonePort});
-if(appMode==='private'&&!apiKey)throw new Error('请在 .env.local 配置 DEEPSEEK_API_KEY');
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('MVP_PORT 无效');
-const runtime=appMode==='private'?null:await openRuntime(root,{mode:appMode,apiKey,model});
+const runtime=appMode==='private'?null:await openRuntime(root,{mode:appMode,model});
 const corpus=runtime?.corpus||await loadCorpus(root);
 const profile=runtime?.profile||await loadFriendProfile(root);
 const styleWorker=runtime?.styleWorker||await startStyleWorker(root);
@@ -46,8 +48,8 @@ try{store=await openChatStore({directory:process.env.FRIEND_DB_DIR||path.join(ro
   await writeFile(path.join(backups,'pre-migration-'+version+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.tar'),Buffer.from(await (await db.dumpDataDir('none')).arrayBuffer()));
 }});}
 catch(error){styleWorker.close();throw error;}
-const chatRuntime=createChatHandler({store,corpus,profile,styleWorker,model,styleVersion:activeStyleVersion,generate:runtime?.generate||deepSeekProvider({apiKey,model,profile}),
-  search:runtime?.search||((history,enabled,signal)=>searchPublicWeb(searchPlan(history.at(-1).content,history.slice(0,-1),enabled),{apiKey,signal})),...(runtime?{retrieve:runtime.retrieve,assemble:runtime.assemble}:{})});
+const chatRuntime=createChatHandler({store,corpus,profile,styleWorker,model,styleVersion:activeStyleVersion,generate:runtime?.generate||deepSeekProvider({model,profile}),
+  search:runtime?.search||(async()=>({status:'not_requested',sources:[],queries:[]})),...(runtime?{retrieve:runtime.retrieve,assemble:runtime.assemble}:{})});
 const accountHttp=accountController(store);
 const maintenance=startMaintenance({store,directory:backups,onError:()=>console.error('自动备份失败，请检查磁盘与备份目录。')});
 try{await maintenance.backup();}catch(error){await maintenance.close();styleWorker.close();await store.close();throw error;}
@@ -109,9 +111,13 @@ const handleRequest=async(req,res)=>{
     if(req.method==='GET'&&url.pathname==='/api/health')return json(res,styleWorker.available()?200:503,{status:styleWorker.available()?'ok':'degraded',model,provider:runtime?.provider||'DeepSeek official',prompt_version:runtime?'open-example-context-v1':PROMPT_VERSION,style_version:activeStyleVersion,friend_version:profile.manifest.version,assembler_version:runtime?'open-example-context-v1':ASSEMBLER_VERSION,memory_version:MEMORY_VERSION,runtime_config_version:runtimeConfig.version,style_retrieval:runtime?'example_keywords':styleWorker.available()?'local_bge_rrf':'unavailable',public_search:runtime?'disabled':'DeepSeek Search API; automatic when relevant',materials:{source_id:corpus.metadata.source_id,title:corpus.metadata.title,paragraphs:corpus.paragraphs.length,status:corpus.metadata.source_status_label},storage:store.kind,mode:appMode,notice:runtime?.notice||'私有资料实验模式'});
     if(url.pathname.startsWith('/api/')){
       const identity=await accountHttp.identify(req,res,access.user),user=identity.user;
-      if(await accountHttp.handle(req,res,url,identity))return;
+      if(await accountHttp.handle(req,res,url,identity)){
+        if(res.statusCode<300&&/^\/api\/auth\/(login|register|logout|delete|password)$/.test(url.pathname))modelConfigs.clear(req);
+        return;
+      }
+      if(url.pathname==='/api/model-config')return modelConfigs.handle(req,res,url,user,req.method==='PUT'?await bodyJson(req,2048):undefined,json);
       if(req.method==='GET'&&url.pathname==='/api/data/export')return json(res,200,await store.data.exportUser(user));
-      if(req.method==='GET'&&url.pathname==='/api/bootstrap')return json(res,200,{mode:appMode,notice:runtime?.notice||'',identity:identity.account?'账号用户':onPhone?'手机内测配对':'游客试用',auth:identity.auth,can_authenticate:identity.canAuthenticate,phone_client:onPhone,phone_available:!identity.account&&!onPhone&&phoneAccess.available(),storage:store.kind,conversations:await store.listConversations(user)});
+      if(req.method==='GET'&&url.pathname==='/api/bootstrap')return json(res,200,{mode:modelConfigs.get(req,user)?'api':appMode,notice:modelConfigs.get(req,user)?'自己的API：聊天上下文会发送至DeepSeek，按你的账户计费':appMode==='api'?'请到设置 → 模型 API填写自己的key':runtime?.notice||'',identity:identity.account?'账号用户':onPhone?'手机内测配对':'游客试用',auth:identity.auth,can_authenticate:identity.canAuthenticate,phone_client:onPhone,phone_available:!identity.account&&!onPhone&&phoneAccess.available(),storage:store.kind,conversations:await store.listConversations(user)});
       if(req.method==='POST'&&url.pathname==='/api/phone-link'){
         if(identity.account)return json(res,409,{error:'请在手机HTTPS入口登录同一账号，账号不使用游客临时配对'});
         if(onPhone)return json(res,403,{error:'请在电脑端生成手机链接'});
@@ -140,7 +146,10 @@ const handleRequest=async(req,res)=>{
       }
       if(req.method==='POST'&&url.pathname==='/api/chat'){
         if(!(req.headers['content-type']||'').startsWith('application/json'))return json(res,415,{error:'请使用JSON请求'});
-        return await chatRuntime.handle(req,res,await bodyJson(req),user,headers);
+        const config=modelConfigs.get(req,user);
+        if(!config&&appMode!=='demo')return json(res,428,{error:'请先在设置 → 模型 API填写自己的API key。'});
+        const options=config?{model:config.model,generate:deepSeekProvider({apiKey:config.key,model:config.model,profile}),...(!runtime?{search:(history,enabled,signal)=>searchPublicWeb(searchPlan(history.at(-1).content,history.slice(0,-1),enabled),{apiKey:config.key,signal})}:{})}:{};
+        return await chatRuntime.handle(req,res,await bodyJson(req),user,headers,options);
       }
       return json(res,404,{error:'接口不存在'});
     }
@@ -167,5 +176,5 @@ server.on('error',error=>{styleWorker.close();phoneAccess.setReady(false);phoneS
 let stopping=false;
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{
   if(stopping)return;stopping=true;
-  void(async()=>{await chatRuntime.shutdown();styleWorker.close();phoneServer?.close();await new Promise(resolve=>server.close(resolve));await maintenance.close();await store.close();process.exit(0);})();
+  void(async()=>{await chatRuntime.shutdown();modelConfigs.close();styleWorker.close();phoneServer?.close();await new Promise(resolve=>server.close(resolve));await maintenance.close();await store.close();process.exit(0);})();
 });

@@ -1,14 +1,15 @@
-export function deepSeekProvider({apiKey,model,profile}){
+export function deepSeekProvider({apiKey,model,profile,fetchImpl=fetch}){
   return async({messages,signal,onDelta})=>{
+    if(!apiKey){const error=new Error('missing_api_key');error.publicMessage='请先在设置 → 模型 API填写自己的API key。';throw error;}
     const started=Date.now();
-    const upstream=await fetch('https://api.deepseek.com/chat/completions',{
+    const upstream=await fetchImpl('https://api.deepseek.com/chat/completions',{
       method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},
       body:JSON.stringify({model,messages,thinking:profile.manifest.thinking,max_tokens:profile.manifest.max_tokens,temperature:profile.manifest.temperature,stream:true}),signal,
     });
     if(!upstream.ok){
       await upstream.body?.cancel();
       const error=new Error('model_unavailable');
-      error.publicMessage=upstream.status===402?'DeepSeek账户余额不足，请检查后重试。':upstream.status===429?'请求较多，请稍后重试。':'模型服务暂未接上，请稍后重试。';
+      error.publicMessage=[401,403].includes(upstream.status)?'API key无效或权限不足，请到设置中重新填写。':upstream.status===402?'DeepSeek账户余额不足，请检查后重试。':upstream.status===429?'请求较多，请稍后重试。':'模型服务暂未接上，请检查模型名称或稍后重试。';
       throw error;
     }
     const decoder=new TextDecoder();let buffer='',text='',usage=null,actualModel=model,finishReason=null,firstTokenMs=null,sawDone=false;

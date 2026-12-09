@@ -3,6 +3,7 @@ import {api,errorText} from './api';
 import {store} from './store';
 import {ErrorNotice,Icon,Modal,Switch} from './ui';
 import {AccountPanel} from './AccountPanel';
+import {ModelSettings} from './ModelSettings';
 type Snapshot=ReturnType<typeof store.snapshot>;
 export function SettingsPage({state,active}:{state:Snapshot;active:boolean}){
   const [pending,setPending]=useState(false),[error,setError]=useState(''),[about,setAbout]=useState(false),[importOpen,setImportOpen]=useState(false);
@@ -14,6 +15,7 @@ export function SettingsPage({state,active}:{state:Snapshot;active:boolean}){
   return <section className="content-page settings-page" hidden={!active} aria-label="设置">
     <div className="page-intro"><span className="eyebrow">按你的节奏</span><h1>留一点自己的空间</h1><p>怎样记住，怎样继续，<br/>都可以由你决定。</p></div>
     <AccountPanel key={state.auth.user_id} auth={state.auth} canAuthenticate={state.canAuthenticate} locked={store.locked}/>
+    <ModelSettings key={'model-'+state.auth.user_id} secure={state.canAuthenticate} locked={store.locked} active={active} revision={state.modeNotice}/>
     {error&&<ErrorNotice message={error}/>}
     <section className="settings-group"><h2>记忆与陪伴</h2><div className="settings-card"><Switch label="长期记忆" description="开启后，保存并使用你明确选择的内容。" checked={state.memories.enabled} disabled={store.locked||pending||state.memories.phase!=='ready'} onChange={value=>void run(()=>store.setMemory(value))}/><p className="setting-note">关闭后暂停新增和调用，当前对话仍可接续。已有条目可以在记忆页管理。</p></div></section>
     <section className="settings-group"><h2>聊天参考</h2><div className="settings-card"><Switch label="参考已有文章" description="聊到相关话题时，补充文章中的事实。" checked={conv?.use_materials!==false} disabled={store.locked||pending||!conv} onChange={value=>setReference({useMaterials:value,allowWeb:conv?.allow_web!==false})}/><div className="setting-divider"/><Switch label="需要时核对公开资料" description="查询公开话题，了解必要的前后文。" checked={conv?.allow_web!==false} disabled={store.locked||pending||!conv} onChange={value=>setReference({useMaterials:conv?.use_materials!==false,allowWeb:value})}/><p className="setting-note">更改选项会开始一段新聊天，原聊天仍保留。朋友的表达风格会继续保留。</p></div></section>

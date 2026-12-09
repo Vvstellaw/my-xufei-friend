@@ -16,7 +16,7 @@
 
 建议先按月购买2核4GB、60GB以上SSD的Linux x86_64实例；Ubuntu 24.04 LTS或Debian 13可用。这个规格是基于现有CPU检索与单实例数据库的工程起点，尚未压测为容量承诺。无需GPU，模型生成由DeepSeek API承担。建议先20人以内邀请试用，而非不限量推广。
 
-在服务器安装Docker Engine和Compose插件，上传并解压本包，进入包内`deployment/`。配置域名A记录指向服务器，仅对外开放80/443，SSH限制运维来源；不要开放4174、4180或数据库目录。复制`.env.example`为`.env`，填自己的域名与密钥（不提交Git）。执行：
+在服务器安装Docker Engine和Compose插件，上传并解压本包，进入包内`deployment/`。配置域名A记录指向服务器，仅对外开放80/443，SSH限制运维来源；不要开放4174、4180或数据库目录。复制`.env.example`为`.env`，填写自己的域名；v0.7.0起不配置共享API key，由使用者在HTTPS设置页临时填写。执行：
 
 ```sh
 mkdir -p private/runtime/private private/runtime/backups

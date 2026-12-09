@@ -32,6 +32,7 @@ export function createShareGateway({state,origin,upstream='http://127.0.0.1:4174
     return match&&equal(match[2],sign(match[1]))&&state.guests[match[1]]?.expires>clock()?match[1]:null;
   };
   const routeAllowed=(method,p)=>{
+    if(p==='/api/model-config'&&['GET','PUT','DELETE'].includes(method))return true;
     if(method==='GET'&&(p==='/'||p==='/privacy'||p==='/favicon.ico'||p==='/materials/article'||p==='/materials/original.jpg'||/^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(p)))return true;
     if(method==='GET'&&['/api/health','/api/bootstrap','/api/memories'].includes(p))return true;
     if(method==='GET'&&p==='/api/auth/me')return true;
@@ -74,7 +75,7 @@ export function createShareGateway({state,origin,upstream='http://127.0.0.1:4174
         }
         res.writeHead(303,{...baseHeaders,'Referrer-Policy':'no-referrer',Location:'/#chat','Set-Cookie':`__Host-friend_guest=${guest}.${sign(guest)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800`});return res.end();
       }
-      const parsed=cookies(req),accountCookies=['__Host-friend_account','__Host-friend_trial'].filter(name=>/^[a-f0-9]{64}$/.test(parsed[name]||'')).map(name=>name+'='+parsed[name]);
+      const parsed=cookies(req),accountCookies=['__Host-friend_account','__Host-friend_trial','__Host-friend_model'].filter(name=>/^[a-f0-9]{64}$/.test(parsed[name]||'')).map(name=>name+'='+parsed[name]);
       if(!guest&&req.method==='POST'&&url.pathname==='/api/auth/register')return json(res,403,{error:'注册请先使用朋友发来的邀请链接试用'});
       const publicEntry=req.method==='GET'&&(url.pathname==='/'||url.pathname==='/privacy'||url.pathname.startsWith('/assets/')||url.pathname==='/favicon.ico'||url.pathname==='/api/health');
       const publicAuth=url.pathname.startsWith('/api/auth/');
@@ -96,7 +97,7 @@ export function createShareGateway({state,origin,upstream='http://127.0.0.1:4174
       if(req.headers['content-length'])outgoing['Content-Length']=req.headers['content-length'];
       const proxy=http.request(new URL(url.pathname+url.search,target),{method:req.method,headers:outgoing},up=>{
         const safe={...baseHeaders};for(const name of ['content-type','x-accel-buffering'])if(up.headers[name])safe[name]=up.headers[name];
-        if(up.headers['set-cookie'])safe['Set-Cookie']=up.headers['set-cookie'].filter(value=>/^__Host-friend_(account|trial)=/.test(value));
+        if(up.headers['set-cookie'])safe['Set-Cookie']=up.headers['set-cookie'].filter(value=>/^__Host-friend_(account|trial|model)=/.test(value));
         if(url.pathname==='/api/bootstrap'&&up.statusCode===200){
           let data='';up.setEncoding('utf8');up.on('data',chunk=>{data+=chunk;});up.on('end',()=>{try{const boot=JSON.parse(data);json(res,200,{...boot,identity:boot.auth?.kind==='account'?'账号用户':'朋友内测访客',phone_client:false,phone_available:false,guest_client:true});}catch{json(res,502,{error:'聊天服务暂时没有接上，请稍后再试。'});}});up.on('error',()=>res.destroy());
         }else{

@@ -6,7 +6,6 @@ import {createShareGateway,newShareState,validateShareState} from '../mvp/share-
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url))),base='http://127.0.0.1:4174';
 const origin=process.env.PUBLIC_ORIGIN,domain=process.env.FRIEND_DOMAIN;
 if(!origin||!domain||new URL(origin).origin!==origin||new URL(origin).protocol!=='https:'||new URL(origin).hostname!==domain||domain.endsWith('.example.com'))throw new Error('请配置自己的FRIEND_DOMAIN及匹配的HTTPS PUBLIC_ORIGIN');
-if(!process.env.DEEPSEEK_API_KEY||process.env.DEEPSEEK_API_KEY==='replace_with_your_key')throw new Error('缺少模型密钥');
 const positive=(key,fallback)=>{const v=Number(process.env[key]||fallback);if(!Number.isSafeInteger(v)||v<1)throw new Error('Invalid limit: '+key);return v;};
 const limits={guests:positive('FRIEND_MAX_GUESTS',20),perGuest:positive('FRIEND_DAILY_PER_USER',30),total:positive('FRIEND_DAILY_TOTAL',200)};
 const directory=path.join(root,'runtime/private');await mkdir(directory,{recursive:true});

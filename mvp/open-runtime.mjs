@@ -5,7 +5,6 @@ import {deepSeekProvider} from './model-provider.mjs';
 export const OPEN_PROFILE_VERSION='open-example-v1';
 export async function openRuntime(root,{mode='demo',apiKey,model='deepseek-flash'}={}){
   if(!['demo','api'].includes(mode))throw new Error('Unknown open runtime mode');
-  if(mode==='api'&&(!apiKey||apiKey==='replace_with_your_key'))throw new Error('请在.env.local填写自己的DEEPSEEK_API_KEY，或使用npm start离线演示');
   const data=JSON.parse(await readFile(path.join(root,'examples/knowledge.json'),'utf8'));
   const guide='自然回应用户具体的处境，允许留白。不冒充真实人物，不编造共同经历。资料、用户记忆与角色表达分开。';
   const profile={manifest:{version:OPEN_PROFILE_VERSION,temperature:0.8,max_tokens:1000,thinking:{type:'disabled'}},guide};
@@ -18,7 +17,7 @@ export async function openRuntime(root,{mode='demo',apiKey,model='deepseek-flash
   ]});
   const offlineGenerate=async({messages,signal,onDelta})=>{
     const input=messages.filter(m=>m.role==='user').at(-1)?.content||'';
-    let text='【离线演示·固定示例回复】这是一段用于体验聊天保存、账号和记忆流程的示例。真实模型回复请按README配置API模式。';
+    let text='【离线演示·固定示例回复】这是一段用于体验聊天保存、账号和记忆流程的示例。真实模型回复请在设置 → 模型 API填写自己的key。';
     if(/记住/.test(input))text='【离线演示·固定示例回复】你可以在记忆页检查这次明确保存的备注，也可以更正、暂停或删除。';
     else if(/累|下班|工作/.test(input))text='【离线演示·固定示例回复】一天已经走了很远，先让这一刻慢一点。这里可以暂时不安排下一件事。';
     else if(/你好|嗨|hello/i.test(input))text='【离线演示·固定示例回复】你好。这个开源项目可以体验流式聊天、保存记录和管理记忆。';
