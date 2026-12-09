@@ -115,7 +115,7 @@ npm test
 
 | 版本 | 日期 | 内容 |
 | --- | --- | --- |
-| [v0.7.0](https://github.com/Vvstellaw/my-xufei-friend/releases/tag/v0.7.0) | 2026-12-09 | 设置页自带API key、用户隔离、内存限时保存、移除共享密钥依赖 |
+| [v0.7.0](docs/releases/v0.7.0.md) | 2026-12-09 | 设置页自带API key、用户隔离、内存限时保存、移除共享密钥依赖 |
 | [v0.6.0](https://github.com/Vvstellaw/my-xufei-friend/releases/tag/v0.6.0) | 2026-12-03 | 开源展示、MIT、可运行离线示例、可选API、可复现测试与CI |
 | v0.5.0-alpha.1 | 2026-11-22 | 恢复码、注销、完整导出、自动备份与部署准备 |
 | v0.4.0-alpha.1 | 2026-11-18 | 简单账号、游客接续与隔离 |
